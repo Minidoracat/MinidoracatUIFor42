@@ -5,6 +5,7 @@
  12. UI 貼圖（皮膚＋圖示）與圖表匯入相容性 — gen_ui_textures.verify_image 逐張驗、scripts/test_icon_import.py；
                            本檔載不到 Pillow 時會改用 `uv run --with pillow` 重跑自己；uv 建不起環境（離線又沒快取）才列 SKIP
  13. Lua 煙霧測試         — 跑 scripts/smoke_harness.lua；publish_workshop.py 只跑 verify_mod.py，這是發布路徑上唯一的煙霧測試
+ 14. docs/DESIGN.md 同步  — scripts/gen_design_md.py 重產結果要等於 committed 檔（改了 V1.lua 的色票、圓角或圖示沒重產就擋）
 """
 import os
 import shutil
@@ -155,5 +156,22 @@ else:
     else:
         fail("Lua 煙霧測試（smoke_harness.lua）", ["無輸出"]) if not _lines \
             else ok(f"Lua 煙霧測試（{_lines[-1]}）")
+
+# ---- 14. docs/DESIGN.md 與 V1.lua 同步 ----
+# docs/DESIGN.md 是給 Google Stitch 的設計規格，由 gen_design_md.py 從 V1.lua 產生；色票、圓角級數、圖示 key
+# 改了沒重產，設計稿就會照舊值畫。V1.lua 的表改到產生器讀不懂（ValueError）也算失敗，不當成同步。
+try:
+    from gen_design_md import stale as _design_stale
+    _why = _design_stale()
+except Exception as _de:   # ValueError（V1.lua 讀不懂）、OSError
+    _why = f"{type(_de).__name__}: {_de}"
+if not _why and os.environ.get("GIT_INDEX_FILE"):  # pre-commit 裡：重產了卻沒 stage，進 commit 的還是舊檔
+    _st = subprocess.run(["git", "--no-optional-locks", "status", "--porcelain", "--", "docs/DESIGN.md"],
+                         capture_output=True, text=True, cwd=REPO).stdout
+    if _st[1:2].strip():
+        _why = "docs/DESIGN.md 還沒 stage：git add docs/DESIGN.md"
+# 修法寫在標籤裡：家族 pre-commit hook 只印含 FAIL 的那一行，看不到細節行
+fail("docs/DESIGN.md 與 V1.lua 同步（跑 python scripts/gen_design_md.py 再 git add docs/DESIGN.md）", [_why]) if _why \
+    else ok("docs/DESIGN.md 與 V1.lua 同步（gen_design_md.py）")
 
 sys.exit(1 if failed else 0)
