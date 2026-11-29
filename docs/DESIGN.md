@@ -246,10 +246,11 @@ not fit is cut with "..." (full text in a tooltip) and never wraps inside a cont
 
 Controls sit at absolute positions inside a window; there is no page grid. At the design size controls and
 the title bar are 29 px tall, list rows 27 px, window padding is 10 px and gaps are 8 px.
-Buttons have 10 px side padding, text fields 6 px. A settings row puts the label on the left and the control
-right-aligned on the same row; when both do not fit, the label moves above the control. Long content scrolls
-in its own area inside the window: a scroll panel has an 8 px scrollbar in a 12 px gutter, drawn only when
-content overflows; tables and long lists use a 10 px scrollbar and dropdown lists a 3 px one.
+Rows of one list touch each other: no gap between list rows, toggle rows or table rows; the row height is
+the spacing. Buttons have 10 px side padding, text fields 6 px. A settings row puts the label on the left
+and the control right-aligned on the same row; when both do not fit, the label moves above the control. Long
+content scrolls in its own area inside the window: a scroll panel has an 8 px scrollbar in a 12 px gutter,
+drawn only when content overflows; tables and long lists use a 10 px scrollbar and dropdown lists a 3 px one.
 
 ## Elevation & Depth
 
@@ -271,14 +272,15 @@ for its radius falls back to square corners. Borders are always 1 px.
 
 - **Window**: `surface` body with a 1 px `border`. Title bar (29 px, `surfaceTitle` overlay) with an
   optional 16 px icon, the title in `titleText` and a 14 px close "x" on the right (`titleMuted`, `titleText`
-  on hover). Optional 12 px resize grip in the bottom-right corner.
+  on hover). No divider line under the title bar: the overlay alone separates it from the body. Optional
+  12 px resize grip in the bottom-right corner.
 - **Dialog**: 360 px wide, 12 px padding, wrapped body text, buttons right-aligned, at least 80 px wide and
   8 px apart. Confirm is a primary button (danger for destructive actions), cancel a normal one.
 - **Button**: 29 px tall, 10 px side padding, optional 16 px icon left of the label. Normal: `well`
   fill and `border`. Primary: `accent` fill, `onAccent` label. Danger: `errorSurface` fill, `errorText` label
   and border. Ghost: no fill and no border. Hover adds the `hover` overlay, pressed the `selected` overlay.
-  Disabled: label in `textDisabled`, fill and border at 45% opacity; a disabled primary button looks like a
-  disabled normal button.
+  Disabled: label in `textDisabled` at full opacity, fill and border at 45% opacity (never one opacity on
+  the whole control); a disabled primary button looks like a disabled normal button.
 - **Chip**: capsule with a `border` outline and `textMuted` label. Active: `selected` fill, `accent` border
   and label, 2 px `accent` underline.
 - **Text field**: `well` fill, 1 px `border` (`accent` when focused; `errorText` when invalid, with a warning
