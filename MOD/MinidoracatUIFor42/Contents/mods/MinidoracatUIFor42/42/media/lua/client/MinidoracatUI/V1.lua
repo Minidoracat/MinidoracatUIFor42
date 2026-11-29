@@ -862,7 +862,9 @@ MinidoracatUI.v1 = {
     --         （停用的項也顯示；tabsItemTooltip）；Icons 新增 undo
     -- rev 29：Toast 寬度跟 NewSmall 字高放大、夾在螢幕寬內，Toast.currentWidth() 回目前的寬（Widgets/Toast.lua，
     --         toastFontWidth；Toast.WIDTH 仍是 300＝字高 <= 16 時的寬）
-    API_REVISION = 29,
+    -- rev 30：NavList 的列尾分段選擇 items[i].choice（2–3 個選項選一個，放不下改精簡模式；Widgets/NavList.lua，
+    --         navListChoice；同時給 switch 與 choice 時 choice 生效）
+    API_REVISION = 30,
     CAPABILITIES = {
         theme = true,
         skin = true,
@@ -915,6 +917,7 @@ MinidoracatUI.v1 = {
         navListTip = false,       -- rev 28：NavList 被截字的列顯示全名提示（Widgets/NavList.lua，與 navList 同檔）
         tabsItemTooltip = false,  -- rev 28：Tabs 的 items[i].tooltip／setItemTooltip（Widgets/Controls.lua）
         toastFontWidth = false,   -- rev 29：Toast 寬度跟字高放大、Toast.currentWidth()（Widgets/Toast.lua，與 toast 同檔）
+        navListChoice = false,    -- rev 30：NavList 的列尾分段選擇（Widgets/NavList.lua，與 navList 同檔）
     },
     Theme = Theme,
     Skin = Skin,

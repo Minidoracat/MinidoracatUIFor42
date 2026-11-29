@@ -1085,7 +1085,7 @@ function ISTextEntryBox:setClearButton(b) self._clearButton = b end
 print("情境九：rev 7 載入自檢（facade 缺席／原生基底缺席／缺 Controls 時旗標維持 false）")
 -- ============================================================
 do
-    check(UI.API_REVISION == 29, "API_REVISION 進到 29")
+    check(UI.API_REVISION == 30, "API_REVISION 進到 30")
     check(UI.CAPABILITIES.controls == false and UI.CAPABILITIES.window == false
         and UI.CAPABILITIES.dialog == false and UI.CAPABILITIES.colorPicker == false
         and UI.CAPABILITIES.slider == false and UI.CAPABILITIES.focus == false
@@ -1104,8 +1104,9 @@ do
         and UI.CAPABILITIES.modOptionsBackup == false and UI.CAPABILITIES.whatsNew == false
         and UI.CAPABILITIES.itemPickerMulti == false and UI.CAPABILITIES.dialogModeless == false
         and UI.CAPABILITIES.textFieldSync == false and UI.CAPABILITIES.navListTip == false
-        and UI.CAPABILITIES.tabsItemTooltip == false and UI.CAPABILITIES.textWrap == true,
-        "rev 7～18、20～26、28 能力在模組檔載入前誠實標 false（textWrap 隨 Toast require 的 TextWrap 已掛上）")
+        and UI.CAPABILITIES.tabsItemTooltip == false and UI.CAPABILITIES.navListChoice == false
+        and UI.CAPABILITIES.textWrap == true,
+        "rev 7～18、20～26、28、30 能力在模組檔載入前誠實標 false（textWrap 隨 Toast require 的 TextWrap 已掛上）")
 
     local saved = MinidoracatUI
     MinidoracatUI = nil
@@ -2093,7 +2094,7 @@ end
   scripts/test_rev15.lua、scripts/test_rev16.lua、scripts/test_rev17.lua、scripts/test_rev18.lua、scripts/test_rev19.lua、
   scripts/test_rev20.lua、scripts/test_rev21.lua、scripts/test_rev21_dock.lua、scripts/test_rev22.lua、scripts/test_rev23.lua、
   scripts/test_rev24.lua、scripts/test_rev25.lua、scripts/test_rev26.lua、scripts/test_rev27.lua、scripts/test_rev28.lua、
-  scripts/test_rev29.lua 與 scripts/test_tooltip.lua；檔案不存在記一筆失敗（各切片都已落地）。
+  scripts/test_rev29.lua、scripts/test_rev30.lua 與 scripts/test_tooltip.lua；檔案不存在記一筆失敗（各切片都已落地）。
   檔案寫法：
       local ctx = ...
       local check, UI = ctx.check, ctx.UI
@@ -2158,7 +2159,7 @@ local sliceCtx = {
 local sliceAssertions = 0
 for _, slice in ipairs({ "rev11_date", "rev11_table", "rev11_filter", "rev11_itempicker", "rev11_autocomplete", "rev12", "wrap",
     "rev13_dock", "rev14", "rev14_dropdown", "rev15", "rev16", "rev17", "rev18", "rev19", "rev20", "rev21", "rev21_dock",
-    "rev22", "rev23", "rev24", "rev25", "rev26", "rev27", "rev28", "rev29", "tooltip" }) do
+    "rev22", "rev23", "rev24", "rev25", "rev26", "rev27", "rev28", "rev29", "rev30", "tooltip" }) do
     local path = "scripts/test_" .. slice .. ".lua"
     local fh = io.open(path, "rb")
     if not fh then

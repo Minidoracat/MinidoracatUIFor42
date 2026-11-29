@@ -48,10 +48,10 @@ graph LR
 MinidoracatUI.v1 = {
     VERSION      = "0.5.0",   -- 發布字串，僅供顯示（定版 commit 時才與 modversion 同步）
     API_MAJOR    = 1,          -- 不相容變更 → 開新 MOD ID，此值永不 +1
-    API_REVISION = 28,         -- additive 變更單調遞增；consumer 宣告最低需求
+    API_REVISION = 30,         -- additive 變更單調遞增；consumer 宣告最低需求
                                -- rev 1：首發｜rev 2：Icons｜rev 3：painters/assets｜rev 4：art icons｜rev 5：Toast maxLines｜rev 6：導覽圖示｜rev 7：現代控制元件｜rev 8：車輛／標記圖示＋ColorPicker｜rev 9：Slider（ColorPicker 的 R/G/B 改滑桿）｜rev 10：Focus 鍵盤＋手把焦點｜rev 11：收編 Economy 的日期／表格／篩選列／物品挑選／候選輸入＋共用基礎（Text.fit、Skin.arrow、chip Button、TextField 尺寸與 clearButton、theme.alpha）｜rev 12：textDisabled 停用對比、Tabs 停用、焦點說明位置 captionSide、FilterBar 的 dateToggle／kindsDropdown／sortInHeader｜rev 13：家族工具列 Dock（§3.16）｜rev 14：Dropdown（§3.17）、12 個幾何圖示（§3.6）、onAccent／titleText／titleMuted token（§3.2）、Button／Window 的 Texture 圖示與 Button:setIcon（§3.7）｜rev 15：可選圓角（Skin 半徑形狀 round3／6／10／20、Skin.shapeOf、theme 的 radius／controlRadius／buttonShape／font，§3.2、§3.3）｜rev 16：ScrollPanel 捲動容器（§3.18）、UI.Text.wrap（§3.4）、TextField:setInvalid（§3.7）、control:focusLabel() 與 Focus 的捲動容器接線（§3.10）｜rev 17：NavList 分組側欄導覽（§3.19）、SliderRow 標籤＋滑桿＋數值列（§3.20）、Preview 效果預覽框（§3.21）、Checkbox／Slider 的 tooltip（§3.7）、斷行禁則補全形 ％ ～ 與日文小寫假名、長音（§3.4）、watch／zone 圖示（§3.6）、scrollTo 與焦點框可見判定看 focusRect（§3.10、§3.18）｜rev 18：warning token（§3.2）、斷行禁則補法文標點前後與數字和中日韓單位之間的空白（§3.4）、Window／Dialog 的 opaque 不透明本體（§3.7）與跟著它的彈出清單（opaquePopup）、Skin.solidFill（§3.3）｜rev 19：Toast 標題換行，最多兩行（§3.4）｜rev 20：ItemPicker 宇宙的 name 含車輛零件的車型（§3.14）｜rev 21：Toast 右上固定一欄與玩家位置、紀錄、預設 5 秒與游標暫停；通知紀錄視窗、移動模式與 Dock 入口（toastHistory）；bell 圖示（§3.4、§3.6、§3.16）
                                -- ｜rev 22：TileGrid 方格清單（§3.22）、card token（§3.2）｜rev 23：ModOptionsBackup 設定備份與逐筆補回（§3.23）｜rev 24：WhatsNew 更新概要通知（§3.24）｜rev 25：ItemPicker 多選模式（§3.14）｜rev 26：Dialog 不擋操作（opts.modal／anchor，§3.7）｜rev 27：Dock 玩家設定（閒置時不透明度、入口顯示、設定視窗、鍵盤把手、register 回原因、溢出換行，§3.16）｜rev 28：TextField 同步的 onTextChange、Tabs 逐項提示（§3.7）、NavList 截字列的全名提示（§3.19）、Icons `undo`（§3.6）
-                               -- ｜rev 29：Toast 寬度跟字型大小放大、`Toast.currentWidth()`（§3.4）
+                               -- ｜rev 29：Toast 寬度跟字型大小放大、`Toast.currentWidth()`（§3.4）｜rev 30：NavList 列尾分段選擇（§3.19）
     CAPABILITIES = {           -- 功能探測（分期發布的相容手段）
         theme        = true,
         skin         = true,
@@ -101,6 +101,7 @@ MinidoracatUI.v1 = {
         navListTip   = false,  -- rev 28：NavList 被截字的列滑鼠停留時顯示全名（Widgets/NavList.lua，與 navList 同檔）
         tabsItemTooltip = false, -- rev 28：Tabs 的 items[i].tooltip／setItemTooltip，停用的項也顯示（Widgets/Controls.lua）
         toastFontWidth = false, -- rev 29：Toast 寬度跟 NewSmall 字高放大、Toast.currentWidth()（Widgets/Toast.lua，與 toast 同檔）
+        navListChoice = false,  -- rev 30：NavList 的列尾分段選擇 items[i].choice（Widgets/NavList.lua，與 navList 同檔）
     },
     Theme = <module>,
     Skin  = <module>,          -- 正式繪製 API（fill/border/dot/fits/toggle/slider/arrow），adapter 直接取用（§3.3）
@@ -234,6 +235,11 @@ local ok = UI ~= nil and UI.API_MAJOR == 1 and UI.API_REVISION >= 1
 --   end
 -- Tabs 逐項提示（items[i].tooltip、tabs:setItemTooltip(id, text 或 nil)）在 tabsItemTooltip 為 true 時才有作用；
 -- NavList 截字列的全名提示（navListTip）consumer 不用改。
+-- rev 30 NavList 分段選擇：列尾 choice 在 navListChoice 為 true 時才有作用。同一列同時給 switch 與 choice，
+-- 新框架用 choice、rev 29 以下照舊畫開關（兩態要怎麼對應由 consumer 決定）；只給 choice 的列在舊框架沒有控制項：
+--   { id = k, label = name, choice = { options = { { id = "all", label = getText("...") }, ... },
+--       get = function() return mode(k) end, set = function(id) setMode(k, id) end },
+--     switch = { get = function() return mode(k) ~= "off" end, set = function(on) setMode(k, on and "all" or "off") end } }
 -- ok == false → 走 adapter 的直角退回，不帶半套狀態運行
 ```
 
@@ -261,7 +267,7 @@ local ok = UI ~= nil and UI.API_MAJOR == 1 and UI.API_REVISION >= 1
 | `Widgets/DockSettings.lua` | rev 27 | 工具列設定視窗（§3.16「玩家設定」）；內部模組：不掛 facade、沒有自己的旗標，由 `Dock.lua` pcall require 並傳一張函式表（model）。自行 pcall require Window、Controls、Dropdown、ScrollPanel，任一缺席或沒有 `UI.Text.wrap` 就 return nil：把手選單少「工具列設定」一項、把手不是焦點目標，排版與不透明度照常 |
 | `Widgets/Dropdown.lua` | rev 14 | `UI.Dropdown` 下拉選單（§3.17）；基底只用原生 `ISButton`（不需要 Controls），自行 pcall require Focus（選用：缺席時只能用滑鼠），`CAPABILITIES.dropdown` |
 | `Widgets/ScrollPanel.lua` | rev 16 | `UI.ScrollPanel` 捲動容器（§3.18）；只需要原生 `ISPanel`，不 require Focus（Focus 以 `_scrollPanel` 標記認它），`CAPABILITIES.scrollPanel` |
-| `Widgets/NavList.lua` | rev 17 | `UI.NavList` 分組側欄導覽（§3.19）；只需要原生 `ISPanel`，不 require Focus（實作 `onFocusKey`／`focusRect`／`focusLabel` 接點），`CAPABILITIES.navList` |
+| `Widgets/NavList.lua` | rev 17 | `UI.NavList` 分組側欄導覽（§3.19）；只需要原生 `ISPanel`，不 require Focus（實作 `onFocusKey`／`focusRect`／`focusLabel` 接點），`CAPABILITIES.navList`；同檔 rev 28 `navListTip`、rev 30 `navListChoice` |
 | `Widgets/Preview.lua` | rev 17 | `UI.Preview` 效果預覽框（§3.21）；只需要原生 `ISPanel`，`CAPABILITIES.preview` |
 | `Widgets/TileGrid.lua` | rev 22 | `UI.TileGrid` 方格清單（§3.22）；繼承 `UI.VirtualList`（自行 pcall require，缺席即 return），不 require Focus（實作 `onFocusKey`／`focusRect`／`focusLabel` 接點），`CAPABILITIES.tileGrid` |
 | `ModOptionsBackup.lua` | rev 23 | `UI.ModOptionsBackup` 設定備份與逐筆補回（§3.23）；不 require 任何 widget，只用原版 `getFileReader`／`getFileWriter`、`Events.EveryOneMinute`，不改原版函式，`CAPABILITIES.modOptionsBackup` |
@@ -878,14 +884,14 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
 
 **不做的事**：不做水平捲動、平滑捲動、慣性；不做捲軸自動隱藏；不虛擬化（大清單仍用 VirtualList §3.5）；巢狀容器的閱讀順序只以最外層容器成塊排序。
 
-### 3.19 NavList 分組側欄導覽（API rev 17；rev 28 全名提示）
+### 3.19 NavList 分組側欄導覽（API rev 17；rev 28 全名提示；rev 30 分段選擇）
 
-`Widgets/NavList.lua`，`UI.NavList`（`CAPABILITIES.navList`）。設定視窗左欄：群組標題＋每列圖示、名稱與選用開關。遵守 §3.7「共通」契約；只需要原生 `ISPanel`，Focus 選用（缺席時只能用滑鼠）。首個 consumer：MiniMap 設定視窗（外層放 `UI.ScrollPanel`）。
+`Widgets/NavList.lua`，`UI.NavList`（`CAPABILITIES.navList`）。設定視窗左欄：群組標題＋每列圖示、名稱與選用的列尾控制項（開關；rev 30 起也可以是分段選擇）。遵守 §3.7「共通」契約；只需要原生 `ISPanel`，Focus 選用（缺席時只能用滑鼠）。首個 consumer：MiniMap 設定視窗（外層放 `UI.ScrollPanel`）。
 
 | 面 | API | 說明 |
 |---|---|---|
 | 建構 | `UI.NavList.new{ x?, y?, width?=160, height?, theme?, font?, target?, groups, selected?, onSelect? }` | `height` 省略＝內容高，之後 `setGroups` 時跟著變；`selected` 不存在的 id 視為沒選 |
-| 資料 | `groups = { { title = <已翻譯字串\|nil>, items = { { id, label, icon?, switch?, enabled? }, ... } }, ... }` | `icon`＝Icons key（以名稱色染色）或 Texture（原色、照原圖比例畫進方框，同 §3.7；停用列淡化 0.45）；`switch = { get = fn() → bool, set = fn(bool), enabled = fn() → bool \| nil }`；`enabled = fn() → bool \| nil`（整列停用）。沒有 `id` 的項目略過；`label` 非字串用 `tostring(id)`；`switch` 缺 `get` 視為沒有開關 |
+| 資料 | `groups = { { title = <已翻譯字串\|nil>, items = { { id, label, icon?, switch?, choice?, enabled? }, ... } }, ... }` | `icon`＝Icons key（以名稱色染色）或 Texture（原色、照原圖比例畫進方框，同 §3.7；停用列淡化 0.45）；`switch = { get = fn() → bool, set = fn(bool), enabled = fn() → bool \| nil }`；`choice`（rev 30）見下方「分段選擇」；`enabled = fn() → bool \| nil`（整列停用）。沒有 `id` 的項目略過；`label` 非字串用 `tostring(id)`；`switch` 缺 `get` 視為沒有開關 |
 | 方法 | `setGroups(groups)`、`setSelected(id, silent)`、`getSelected()`、`getContentHeight()`、`refresh()` | `setGroups` 重建列：目前選取仍在就保留，否則**靜默**清成 nil；游標回到選取列或第一個可用列（不捲動）。`setSelected`：未知 id 忽略、nil＝清空（靜默）、相同值 no-op、不受停用限制、游標跟到選取列。`refresh()`：下一幀重讀全部 `get`／`enabled` |
 | 回呼 | `onSelect(target, id, nav)` | 選取**實際改變**時一次：點列、Enter／小鍵盤 Enter／Space／手把 A、非 silent 的 `setSelected` |
 
@@ -895,10 +901,18 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
 - **狀態快取**：`get`／`enabled`／`switch.enabled` 只在 `setGroups`、`refresh()` 後的下一幀、以及本元件自己切開關後讀（pcall；出錯或不是布林時 `get` 當 false、`enabled` 當 true），每幀不呼叫 consumer。外部改了狀態（ESC 選項頁、別的分類）就呼叫 `refresh()`。
 - **滑鼠**：按下與放開在同一列、同一處（名稱區或開關區，開關左側多算 4px）才算點擊；點開關＝可用時 `set(not get())` 並讀回實際狀態，**不改選取**；點名稱區＝選取。不接滾輪（交給外層 ScrollPanel）。
 - **焦點／手把**：整個元件是一個 `_focusKind="button"` 目標（說明在右側，`_focusCaptionSide="right"`），內部游標有兩種停點——列與它的開關。上／下＝上一個／下一個**可用**列（跳過標題與停用列；到邊回 false：手把移到上一個／下一個目標，鍵盤焦點留在導覽）；Home／End＝第一／最後一個可用列；右＝游標列有可用開關時移到開關；左＝從開關回到列（其餘左右回 false：手把移到旁邊的目標）；換列時若新列也有可用開關就留在開關（連續切多個圖層）。Enter／小鍵盤 Enter／Space／手把 A：列上＝選取，開關上＝切換。`focusRect()` 回目前停點（列＝整列寬，開關＝32×20），焦點框只框它；`focusLabel()` 只在名稱被截字時回全名（rev 28 起去掉頭尾空白：consumer 用前置空白當子項縮排）。游標移動時請所有捲動容器祖先 `scrollTo(self)`，配合 §3.18 只捲到游標列；捲出可視區時不畫框（§3.10）。
-- **全名提示（rev 28，`CAPABILITIES.navListTip`）**：滑鼠停在名稱被截字的列上（含停用列；不在開關上）時，用原版 ISToolTip 顯示全名（去掉頭尾空白，`setGroups` 時算好），放在那一列下方 8px、x 跟著游標，下方放不下改放上方、左右夾在螢幕內；標題列、沒被截的列、開關上不顯示。做法與 Tabs 逐項提示相同（§3.7 rev 28：元件不留 `tooltip` 欄位）。consumer 不用改。
+- **全名提示（rev 28，`CAPABILITIES.navListTip`）**：滑鼠停在名稱被截字的列上（含停用列；不在列尾控制項上）時，用原版 ISToolTip 顯示全名（去掉頭尾空白，`setGroups` 時算好），放在那一列下方 8px、x 跟著游標，下方放不下改放上方、左右夾在螢幕內；標題列、沒被截的列、列尾控制項上不顯示（rev 30 例外：精簡模式的目前選項被截字時，滑鼠在控制項上顯示選項全名）。做法與 Tabs 逐項提示相同（§3.7 rev 28：元件不留 `tooltip` 欄位）。consumer 不用改。
+- **分段選擇（rev 30，`CAPABILITIES.navListChoice`）**：列尾放 2–3 個短選項選一個。
+  - 資料：`choice = { options = { { id, label }, ... }, get = fn() → id, set = fn(id), enabled = fn() → bool | nil }`。`choice` 是 table、`get` 是函式、有效選項（table 且 `id` 非 nil）至少 2 個才算，否則當作沒有；`id` 重複取第一個；`label` 非字串用 `tostring(id)`；`setGroups` 時複製成內部陣列，不留 consumer 的表。同時給 `switch` 與 `choice` 時 `choice` 生效、`choice` 無效時退回 `switch`：rev 29 以下只認 `switch`，consumer 兩個都給就能在舊框架自動退回開關。選項數不設上限，但版面是給 2–3 個短選項設計的，更多請用 `UI.Dropdown`。
+  - 狀態快取同開關：`get` 的回值用 `==` 對到第幾個選項，出錯或對不到＝沒有選中段；`choice.enabled` 回 false 或整列停用＝控制項停用（chrome 淡化 0.45、段名 `textDisabled`、點了與 Enter 都不動）。`set` 省略或出錯時由 pcall 接住，點了不動、不記 log（同開關）。`set` 裡要更新畫面用 `refresh()`，不要 `setGroups`：它把游標重設到選取列或第一列，鍵盤與手把使用者每按一次就丟掉位置（不會出錯，只是不好用）。
+  - 版面：各段寬＝字寬＋16、緊鄰、整組靠右（右內距 8），框在列內上下各留 2（高＝列高－4）；well 底＋border。選中段＝`selected` 底（內縮 2）＋2px `accent` 底線（左右內縮 6）＋`text` 色（同 Tabs，不只靠顏色），其餘 `textMuted`；滑鼠停在可用的非選中段＝`hover` 底＋`text`。名稱可用寬＝列寬－名稱起點－8－控制項寬－6，照舊截字與全名提示。
+  - 退路（精簡模式）：令「可用」＝列寬－名稱起點－8－6（還沒扣控制項）。可用－全部段寬 < 4 個字高時（只看選項寬、不看名稱長度，同一組選項的列外觀一致），控制項改成一個框畫 `"<"`、目前選項、`">"`（箭頭格寬＝字高），框寬＝min(最寬選項＋2 個字高, max(可用－4 個字高, floor(可用／2)))、下限 0，選項名放不下就截字。控制項永遠在名稱右邊、不出列；寬度變了才重算，寬度變回去就回完整模式。**已知限制**：框寬不到 2 個字高加幾個字時選項名會截成空字串，只剩 `"<" ">"`（例：DE 字級 5、列寬 180），全名只靠滑鼠提示與焦點說明；列寬 ≥ 44＋最寬選項字寬＋6 個字高時，精簡模式放得下整個選項名。列寬 ≤ 45 時框寬 0 不畫。
+  - 滑鼠：按下與放開在同一列同一格才算（控制項左側多算 4px，右內距歸最後一格）；點非目前段＝`set(id)` 再讀回，點目前段不呼叫；精簡模式點左半＝上一個、右半＝下一個（循環；沒有選中段時上一個到最後一個、下一個到第 1 個）。都不改選取、不呼叫 `onSelect`。
+  - 焦點／手把：控制項的每一段是一格（精簡模式 `"<"` `">"` 2 格，開關 1 格）。右＝從列進到第 1 格、在控制項上往右一格，最後一格回 false（手把移到下一個目標）；左＝往左一格，第 1 格再左回到列；左右只移游標、不改值。Enter／小鍵盤 Enter／Space／手把 A 在段上＝選那一段（已選中不呼叫），在 `"<"` `">"` 上＝上一個／下一個。換列時新列有可用控制項就留在控制項上，格號夾進新列的格數但不寫回（經過開關或兩段列再回三段列，游標回原格）。`focusRect()` 框住那一格（高＝列高－4）；說明不另加字串（焦點框逐段移動就是提示），`focusLabel()` 在精簡模式停在控制項上、目前選項被截字時回選項全名，其餘照舊。
+  - 開關列的外觀與行為不變（開關＝1 格，逐鍵同 rev 29）。
 - prerender 零 table／closure 配置（含每幀 `refresh` 重讀），自行守 `isCollapsed`。
 
-**不做的事**：不做巢狀樹、拖曳排序、收合群組、徽章；不在列上畫第二個控制項；群組標題不可聚焦。
+**不做的事**：不做巢狀樹、拖曳排序、收合群組、徽章；一列只有一個列尾控制項（開關或分段選擇），不放第二個，也不收 consumer 自訂的控制項或子元件；分段選擇不做多選、單段停用、四個以上選項的專用版面（放不下就是精簡模式，要更多選項用 `UI.Dropdown`）；群組標題不可聚焦。
 
 ### 3.20 SliderRow 標籤＋滑桿＋數值列（API rev 17）
 
@@ -1036,6 +1050,7 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
 | API rev 27 Dock 玩家設定 | 閒置時不透明度（100／75／50／25%，狀態標記不變淡）、玩家勾選要顯示的入口（`Dock.ini`）、工具列設定視窗、把手成為鍵盤與手把的焦點目標、`register` 失敗回原因、`drawIcon` 的 `alpha` 參數、直排與橫排溢出換行；公開指南 `docs/DOCK_API.md`（§3.16） | `scripts/test_rev27.lua`（見 §7）；ui-e2e `dock-prefs-sp`：真右鍵開選單與設定視窗、藏起入口後 `Dock.ini` 與畫面、只剩把手、真鍵盤走到把手開視窗、不寫 `require=` 的外部登記 |
 | API rev 28 自由建造用的輸入與提示 | TextField 的 `onTextChange` 同步回呼、Tabs 逐項提示（停用項也顯示）（§3.7）；NavList 截字列的全名提示、`focusLabel()` 去頭尾空白（§3.19）；Icons `undo`（§3.6） | `scripts/test_rev28.lua`（見 §7）；ui-e2e `textfield-sync-sp`（原生框對照＋框架 `onTextChange`：同一輪的貼上、全選、複製）、`rev28-sp`（NavList 與停用頁籤的提示截圖）、`render-sp`（65 個圖示） |
 | API rev 29 通知寬度跟字型大小 | Toast 寬度照 NewSmall 字高放大（×1.06 餘量、夾在螢幕寬內）、`Toast.currentWidth()`、玩家位置存讀保住右緣、移動模式範例框照目前寬度；紀錄視窗時間欄保留寬照最寬的時間字串（§3.4） | `scripts/test_rev29.lua`（見 §7）；ui-e2e `toast-font-sp`（字型大小 1／3／4／5 × 原版／CatLang 的更新概要與一般通知） |
+| API rev 30 NavList 分段選擇 | NavList 列尾 `choice`：2–3 個選項選一個、列寬不夠改精簡模式、鍵盤與手把逐段移動（§3.19） | `scripts/test_rev30.lua`（見 §7）；ui-e2e `rev30-sp`（完整模式、字級 5 與長德文、窄側欄的精簡模式、背景真點擊與真按鍵、手把離開） |
 
 首發 Workshop 在 v0.1 完成即可（照 AGENTS.md 發布流程）；每期 `API_REVISION` +1 並更新 `CAPABILITIES`。
 
@@ -1069,7 +1084,7 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
   - rev 9 Slider：原生基底缺席時 `slider` 維持 false；step 以 min 為基準量化與夾限、點擊跳值只回呼一次、拖曳 setCapture 成對（出界仍收 move、放開後不再跟隨）、同值不觸發、silent、滾輪步進與預設 step、disabled 不回應且拖曳中停用解除 capture、format 文字寬度只量一次。
   - rev 10 Focus：Tab 依閱讀順序走、隱藏元件不算、Shift+Tab 以原始按住狀態讀；落在輸入框交出原生文字焦點、在框內 Tab 經 onOtherKey 離開並交還，同一次按住在下一幀不再走第二格（引擎時序模型）、極短點按不請引擎吞鍵、框內 Enter 放手後不被同一次按住重新聚焦且只吞實際按住的 Enter；press／release 都消耗且按住結束後不再認領；Enter 按鈕一次、Space 切換開關、清單方向鍵只呼叫 onHighlight、Enter 呼叫 onSelect、onKey 先拿鍵；點一下方向鍵在每幀 repeat 下只走一列、按住過延遲才連續；分頁右鍵、滑桿右鍵；有焦點框 Esc 收框並消耗、沒有焦點框 Enter／Esc 不消耗；滑鼠 onFocus 不畫框；背景 root 不搶 Tab；Ctrl+C 以框架通知回報；手把開窗接手、下移跳過輸入框文字焦點、清單到邊移出、A 先問 onFocusKey、A、LB、B 關窗還原（原焦點隱藏時還給角色）；Dialog 手把預設「確認」（開窗那一幀還沒進 UIManager 清單也一樣）、A／B 與焦點還原、關掉後下一次輸入回到開啟它的按鈕（手把與鍵盤）、鍵盤 Tab 到取消後 Enter 按取消、無焦點框 Enter 仍確認、輸入框 Enter 確認不漏給後面視窗；焦點下的按鈕被移出目標清單時 Enter 不按它而是搬框；螢幕鍵盤開著時視窗被關（鍵盤一起關、焦點還原、不聚焦看不見的輸入框）；開窗前焦點所在視窗已隱藏時還給角色；自動目標重用同一組 table。
   - 情境十九 rev 11 共用基礎：`Text.fit`（放得下原樣、二分截字、不切開多位元組字元、放不下 `"..."` 回空字串）、`Skin.arrow` 幾何與方向、chip 的 active／hover／按下疊層、Button 依寬度截字與自動 tooltip（手動 tooltip 不被覆寫、`setTooltip(nil)` 交回自動、寬度恢復收掉）、TextField placeholder 依寬度截字與自動 tooltip（同 Button 的四條規則、每幀不重新量測）、TextField `setWidth`／`setHeight` 重排內層與 `clearButton`、`theme.alpha` 乘在 chrome 不乘在文字。
-  - **切片載入器**（`smoke_harness.lua` 檔尾）：依序 `loadfile` `scripts/test_rev11_{date,table,filter,itempicker,autocomplete}.lua`、`scripts/test_rev12.lua`、`scripts/test_wrap.lua`、`scripts/test_rev13_dock.lua`、`scripts/test_rev14.lua`、`scripts/test_rev14_dropdown.lua`、`scripts/test_rev15.lua`、`scripts/test_rev16.lua`、`scripts/test_rev17.lua`、`scripts/test_rev18.lua`、`scripts/test_rev19.lua`、`scripts/test_rev20.lua`、`scripts/test_rev21.lua`、`scripts/test_rev21_dock.lua`、`scripts/test_rev22.lua`、`scripts/test_rev23.lua`、`scripts/test_rev24.lua`、`scripts/test_rev25.lua`、`scripts/test_rev26.lua`、`scripts/test_rev27.lua`、`scripts/test_rev28.lua`、`scripts/test_rev29.lua` 與 `scripts/test_tooltip.lua`，以 `ctx`（`check`、`nearly`、`UI`、`MOD_LUA`、時鐘與共用鍵盤／手把 stub 等，契約見 loader 上方註解）呼叫；每檔 `return` 自己實際執行的斷言條數，不符、檔案不存在或執行錯誤各記一筆失敗但不中止其他切片。切片斷言不算進 `EXPECTED_ASSERTIONS`（該值只守情境一～十九）。各切片涵蓋：
+  - **切片載入器**（`smoke_harness.lua` 檔尾）：依序 `loadfile` `scripts/test_rev11_{date,table,filter,itempicker,autocomplete}.lua`、`scripts/test_rev12.lua`、`scripts/test_wrap.lua`、`scripts/test_rev13_dock.lua`、`scripts/test_rev14.lua`、`scripts/test_rev14_dropdown.lua`、`scripts/test_rev15.lua`、`scripts/test_rev16.lua`、`scripts/test_rev17.lua`、`scripts/test_rev18.lua`、`scripts/test_rev19.lua`、`scripts/test_rev20.lua`、`scripts/test_rev21.lua`、`scripts/test_rev21_dock.lua`、`scripts/test_rev22.lua`、`scripts/test_rev23.lua`、`scripts/test_rev24.lua`、`scripts/test_rev25.lua`、`scripts/test_rev26.lua`、`scripts/test_rev27.lua`、`scripts/test_rev28.lua`、`scripts/test_rev29.lua`、`scripts/test_rev30.lua` 與 `scripts/test_tooltip.lua`，以 `ctx`（`check`、`nearly`、`UI`、`MOD_LUA`、時鐘與共用鍵盤／手把 stub 等，契約見 loader 上方註解）呼叫；每檔 `return` 自己實際執行的斷言條數，不符、檔案不存在或執行錯誤各記一筆失敗但不中止其他切片。切片斷言不算進 `EXPECTED_ASSERTIONS`（該值只守情境一～十九）。各切片涵蓋：
     - date：`UI.Date` 曆法（含 1970 年前、閏年、非法輸入）、DateField 回呼次數與失焦正規化、月曆開關／選日／外部點擊、導覽年份夾限與 chip 焦點停靠快取、鍵盤（Tab、方向鍵跨月、PgUp／PgDn、Home、Delete、連發節奏）、`close(scope)`、手把借焦點與歸還、零配置。
     - table：`Table.new` 的 create／bind／unbind 與勾子、`rowBackground` 三態與 `lit`、TextCell 截字／token／muted 刪除線／提亮與快取失效、`layoutColumns` 五段讓出順序與預算不超出、TableHeader 點擊回 key／nil、`live=false` 不回呼、排序箭頭。
     - filter：`setKinds`／`syncKinds`（順序、沒變回 false、丟掉已選）、多選「全部」與 extra、`apply`（關鍵字、類型、日期界線、穩定排序、分頁夾限）、每個動作回呼一次並重設頁碼、類型翻頁與精簡切換、`field=nil` 只保存狀態、焦點描述重用與繪製。
@@ -1099,6 +1114,7 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
     - rev27：Dock 玩家設定。Dock 重新 dofile（`package.preload` 掛上 `Widgets/DockSettings.lua`：其他 dock 切片載不到它，跑的是沒有設定視窗的退路）＋記憶體檔案系統。`API_REVISION` 27 與 `dockPrefs`、選項頁 `dockOpacity`（4 個值）；`register` 各種不合法 spec 的原因字串、成功只回一個值；閒置 50% 時面板底與框、圖示、選取底、把手的 alpha，warn 框與徽章維持 1，`drawIcon` 第 5 參數；游標在上面、工作階段中、選單開著回 100%；選單 6 項與不透明度子選單（打勾、選了就存）、選項頁套用不重讀 ini、不認得的值當 100%；設定視窗的位置與內容、勾掉入口（消失、補位、把手不動、`isDocked` 仍 true、`Dock.ini` 內容）、剩 1 個與 0 個時把手留著、把手提示的藏起行、全部顯示；鍵盤從入口到把手的每個方向（直排、方格）、把手上啟動開視窗且焦點在第一個下拉、工作階段中滑鼠點把手是收合；視窗的排版／不透明度／恢復預設位置；沒載入的 id 留在檔案、重新載入讀回；直排與橫排溢出換行不超出螢幕；面板與視窗內容 50 幀不配置記憶體。
     - rev28：`API_REVISION` 28 與三個旗標（V1 預設 false、模組檔載入後 true）。TextField：模擬原生貼上（先改內容、同一堆疊呼叫 `onTextChange`）時回呼一次、拿到全文、回呼裡 `setText("")` 後框內 0 字、下一幀 `onChange` 不補報；回呼裡不改字時下一幀 `onChange` 照常報一次；回呼裡 `setText` 非空字串也不補報；沒給 `onTextChange` 不接原生回呼；不重入；consumer 出錯由框架接住不再丟、旗標重設、下一次照常。Tabs：照原版 `ISButton:updateTooltip` 寫的提示框 stub（剛建時寬高 0、`doLayout` 才排版），停在有提示的項顯示在下方 8px、移到沒提示的項收掉、停用項與整列停用照樣顯示、`setItemTooltip` 設定與清除、靠螢幕右下角時第一幀就翻到上方並往左夾、元件不留 `tooltip`。NavList：截字列顯示去頭尾空白的全名、沒截的列與標題列與開關上沒有、停用列照樣顯示、`focusLabel()` 去頭尾空白、`setGroups` 換短名後收掉；提示顯示中 prerender 50 輪零配置。`undo` 對到 `mui_icon_undo.png`。零配置量測在同一個迴圈裡先跑一輪再量（`collect` 縮掉的 Lua 堆疊第一輪會長回來；`test_rev14_dropdown.lua` 同時改成這樣）。
     - rev29：`API_REVISION` 29、`toastFontWidth`（Toast 載入後 true）、`Toast.WIDTH` 仍 300（切片也在上面的載入清單裡，排在 rev28 後）。字高 12／16／18／19／20／25／26／30／33／34／38 的寬度表逐值相等；字高 16／26／38 的通知寬＝`currentWidth`、第一行字數＝(寬 − 16)／10、排滿 `maxLines`、自動欄右緣都在 1802；螢幕寬 640＋字高 38 寬 608 且整則在畫面內、螢幕寬 320 仍 300；字高 38 `setAnchor(5000, 0)` 夾成 1190；存檔多 `w`、字高 16 存的 x 1500 在字高 38 讀回 1070、左半部照舊、舊存檔沒 `w` 當 300；存檔多 `r`、左半部 x 750 在字高 26 讀回再存、換回字高 16 讀回仍 750；移動模式字高 26 範例框寬 505、起點 1297、拖到最右夾住、完成存框的位置；紀錄視窗時間欄保留寬 158。違規證明：餘量改 1.0、拿掉螢幕寬夾限、`_create` 斷行或建框用 `WIDTH`、讀回不保右緣、讀回不認 `r`、範例框或 `moveFrame` 用 `WIDTH`、時間欄固定 96，各至少一項轉紅（2026-11-17）。主檔的大字級樣本同時加長到字高 38 也排滿行數。
+    - rev30：`API_REVISION` 30 與 `navListChoice`（V1 預設 false、缺原生 ISPanel 時維持 false；自檢重載 V1 前先清全域，結束時全域 facade 還原）。正規化（有效選項不到 2 個、`get` 不是函式、`options` 不是 table 當作沒有；略過無效與重複選項、`tostring(id)`；`choice` 優先、無效退回 `switch`）；狀態快取（拋錯或對不到＝沒有選中段、每幀不重讀、`refresh` 讀一次、`choice.enabled` 與整列停用）；寬 400 的框、選中底、底線、段名位置與顏色、hover 與停用不 hover；寬 260 完整、259 精簡、160 的精簡框與截字、44 不畫出列；滑鼠（點非目前段 set 一次且游標停在那段、目前段不呼叫、不同段或不同列不算、左側 4px、段界 269／270／345／346、右內距的歸屬、拒絕時讀回、停用、拋錯、精簡模式四個循環方向與中點 117／118、不改選取）；提示（完整模式控制項上不顯示列全名、精簡模式顯示選項全名）；鍵盤與手把（逐段移動不改值、最後一段鍵盤留著／手把離開、Enter 選段、換列保留格號並夾限、停用列回列停點、精簡模式兩格與 `focusLabel`）；`set` 裡 `setGroups`（鍵盤 Enter 不炸；滑鼠點段時游標用 `setGroups` 定的、上下鍵照常）；完整＋精簡 prerender、`refresh`、`focusRect`／`focusLabel` 50 輪零配置。
 - `scripts/verify_mod.py`：涵蓋靜態掃描、皮膚與圖示驗證、圖表匯入相容性及 Lua 煙霧測試。後者另守住原生置頂選項、通知遞補置頂，以及首次／捲動綁定失敗後可刷新恢復。本機缺 Pillow 時用 `uv run --with pillow scripts/verify_mod.py`，SKIP 不算完成；原生 GPU 視覺仍須實機確認。
 - 下游 consumer 的測試以同層 repo 相對路徑（或 `MUI_LUA`）載入本框架 V1.lua；缺框架時一律 SKIP-not-PASS。
 - 實機：每期完成定義都含遊戲內實測；MP 路徑在 dedicated（`getTexture` 回 null 環境）至少驗一次退回。
