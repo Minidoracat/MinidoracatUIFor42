@@ -7,6 +7,7 @@
 色票（DARK 表，ARCHITECTURE §3.2 的唯一權威）、圓角級數（BODY_SHAPES）、圖示 key（ICON_FILES）從 V1.lua 讀；
 字型、尺寸、元件說明是本檔常數：改了框架的元件行為或尺寸，要一起改這裡再重跑。
 scripts/verify_local.py 第 14 項呼叫 stale() 擋「改了 V1.lua 沒重產」。
+../pz-family-docs/scripts/stitch/check_html.py 匯入本檔的 V1、BACKGROUND、palette()、radii()、hex_on()：改它們之後跑它的 --selftest。
 
 正文不手寫 hex 或 token 的透明度：一律寫 token 名，要 hex 時從算出來的值填，否則改色票後正文不會跟著變、閘門也抓不到。
 """
