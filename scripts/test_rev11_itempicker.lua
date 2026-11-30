@@ -139,6 +139,22 @@ check(targets == picker:keyboardTargets() and #targets == 3 and targets[1].kind 
     and targets[3].kind == "button" and targets[3].control == picker.cancelButton,
     "開著：keyboardTargets 回同一個快取（entry／list／cancel 三個描述）")
 
+-- 背板不透明：深色 surface 自帶 a=0.8，用它的 alpha 會讓疊層底下頁面的字透上來（2026-11-30 Builder 管理頁）
+picker.rects = {}
+picker:prerender()
+local back, surface = picker.rects[1], picker.theme.colors.surface
+check(back ~= nil and back.x == 0 and back.y == 0 and back.w == 600 and back.h == 400 and back.a == 1
+    and back.r == surface.r and back.g == surface.g and back.b == surface.b and surface.a < 1,
+    "背板：整塊 surface 色、alpha 1（不用 surface 自帶的 alpha）")
+-- 開啟時焦點框落在搜尋框：框下方的說明會蓋住提示列（計數、沒結果、consumer 的 note），所以不畫
+win.texts = {}
+win:render()
+local captioned = false
+for _, t in ipairs(win.texts) do
+    if t.text == picker.placeholder then captioned = true end
+end
+check(not captioned, "焦點在搜尋框：不畫焦點說明，提示列不被蓋住")
+
 -- debounce 120ms：打字只設計時器
 picker.search:setText("thing 12")
 picker:prerender()
@@ -222,4 +238,4 @@ getText = keepGetText
 getTextOrNull, getItemName, getScriptManager = nil, nil, nil
 ISPanel.drawTextureScaled, ISPanel.drawTextureScaledAspect = nil, nil
 
-return 27
+return 29

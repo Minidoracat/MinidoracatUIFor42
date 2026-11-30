@@ -593,8 +593,8 @@ function Picker:prerender()
     local w, h = self.width, self.height
     local colors = self.theme.colors
     local chrome = chromeAlpha(self.theme)
-    -- 不透明背板：疊層只對著自己讀，不透出底下的列（不乘 theme.alpha）
-    Skin.fill(self, 0, 0, w, h, colors.surface, Skin.shapeOf(self.theme, "panel"), 1)
+    -- 不透明背板：疊層只對著自己讀，不透出底下的列（solidFill 不看 surface 自帶的 alpha、不乘 theme.alpha）
+    Skin.solidFill(self, 0, 0, w, h, colors.surface, Skin.shapeOf(self.theme, "panel"))
     local cw, cardH = math.max(1, w - PAD * 2), math.max(1, h - PAD * 2)
     Skin.fill(self, PAD, PAD, cw, cardH, colors.hover, Skin.shapeOf(self.theme, "panel"), (2 / 3) * chrome)
     Skin.border(self, PAD, PAD, cw, cardH, colors.border, Skin.shapeOf(self.theme, "panel"), chrome)
@@ -665,8 +665,9 @@ function ItemPicker.new(opts)
     o:addChild(o.cancelButton)
 
     local cancelTarget = { kind = "button", control = o.cancelButton, label = cancel }
+    -- 搜尋框不畫焦點說明：開啟時焦點就在這裡，框下方的說明會蓋住提示列（計數、沒結果、note）
     o._targets = {
-        { kind = "entry", control = o.search._entry, frame = o.search, label = o.placeholder },
+        { kind = "entry", control = o.search._entry, frame = o.search, label = o.placeholder, captionSide = "none" },
         { kind = "list", control = o.list, label = o.title },
     }
     if o.multi then
