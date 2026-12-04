@@ -31,7 +31,8 @@
 --   游標移動時請所有捲動容器祖先 scrollTo 自己（＝游標列）。
 -- rev 28（CAPABILITIES.navListTip）：滑鼠停在名稱被截字的列上（不在開關上）時，在列下方用原版提示框顯示全名
 --   （去掉頭尾空白）；標題列、沒被截的列、列尾控制項上不顯示（精簡模式的目前選項被截字時改顯示選項全名）。
--- prerender 零 table／closure 配置（截字只在寬度變時重算、回呼 pcall 傳參）。字串字面值只含 ASCII；本檔沒有自己的顯示文字。
+-- prerender 零 table／closure 配置（截字只在寬度變時重算、回呼 pcall 傳參），只畫和可視區相交的列（visibleSpan；
+--   長清單放在 ScrollPanel 裡時每幀成本跟看得到的列數走，不跟總列數走）。字串字面值只含 ASCII；本檔沒有自己的顯示文字。
 
 if not (MinidoracatUI and MinidoracatUI.v1) then
     pcall(require, "MinidoracatUI/V1")
@@ -158,16 +159,55 @@ local function indexOf(nav, id)
     return nil
 end
 
--- 元素座標 y 落在哪一列（只回項目列）
-local function rowAt(nav, y)
-    local rows = nav._rows
-    for i = 1, #rows do
-        local row = rows[i]
-        if not row.header and y >= row.y and y < row.y + row.h then
-            return i
+-- 第一個下緣超過 y 的列（列的 y 遞增、列與列不重疊，下緣也遞增）；沒有回 #rows + 1
+local function firstEndingBelow(rows, y)
+    local lo, hi = 1, #rows + 1
+    while lo < hi do
+        local mid = math.floor((lo + hi) / 2)
+        local row = rows[mid]
+        if row.y + row.h > y then
+            hi = mid
+        else
+            lo = mid + 1
         end
     end
+    return lo
+end
+
+-- 元素座標 y 落在哪一列（只回項目列；群組之間的空隙與標題列回 nil）
+local function rowAt(nav, y)
+    local i = firstEndingBelow(nav._rows, y)
+    local row = nav._rows[i]
+    if row and not row.header and y >= row.y then
+        return i
+    end
     return nil
+end
+
+-- 這一幀畫得到的範圍（元素座標 top～bottom）：自己的高，再和每個 UI.ScrollPanel 祖先的可視區取交集。
+-- ScrollPanel 用 stencil 裁成自己的框（不含自身捲動），巢狀 stencil 是交集（UIElement.setStencilRect 只在
+-- stencil 等於目前層的像素上加一層）；其他祖先不裁，照畫。子元件的 getAbsoluteY 已含父層捲動（UIElement.java:940-948）
+local function visibleSpan(nav)
+    local top, bottom = 0, nav.height
+    local p = nav.parent
+    local ay = nil
+    for _ = 1, 32 do
+        if type(p) ~= "table" then
+            break
+        end
+        if p._scrollPanel then
+            ay = ay or nav:getAbsoluteY()
+            local py = p:getAbsoluteY() - ay
+            if py > top then
+                top = py
+            end
+            if py + p.height < bottom then
+                bottom = py + p.height
+            end
+        end
+        p = p.parent
+    end
+    return top, bottom
 end
 
 local function switchX(nav)
@@ -407,8 +447,14 @@ function NavList:prerender()
     local tx = labelX()
     local sx = switchX(self)
     local rows = self._rows
-    for i = 1, #rows do
+    local top, bottom = visibleSpan(self)
+    -- 只處理和可視區相交的列：看不見的列不截字（refit 在捲進來那一幀才做，focusLabel／hit 等讀截字的地方自己先
+    -- refit）。滑鼠下的列一定在範圍內（isMouseOver 要點落在每一層祖先的框裡，UIElement.java isPointOver），下面的提示可以直接讀 cut
+    for i = firstEndingBelow(rows, top), #rows do
         local row = rows[i]
+        if row.y >= bottom then
+            break
+        end
         refit(self, row)
         local y, h = row.y, row.h
         if row.header then

@@ -403,6 +403,84 @@ check(rings == 0 and panel:getYScroll() == -(192 - 60), "滾輪把游標列捲�
 F.drawRing = keepRing
 win2:close()
 
+-- ---------- NavList 只畫看得到的列（Builder Issue #18：574 列的左欄每幀全畫） ----------
+-- 600 列分兩組：標題 A 0～18、第 k 列（1～300）y＝18＋24(k－1)；標題 B 7218～7242、第 k 列（301～600）y＝7242＋24(k－301)。
+-- 第 100、200…600 列的名稱放不下（28 字＝280px）
+local function bigGroups(n)
+    local g = { { title = "A", items = {} }, { title = "B", items = {} } }
+    for k = 1, n do
+        local items = g[k <= n / 2 and 1 or 2].items
+        items[#items + 1] = { id = k, label = k % 100 == 0 and ("Row " .. k .. " has a very long name") or ("Row " .. k),
+            icon = "layers" }
+    end
+    return g
+end
+local bpanel = UI.ScrollPanel.new{ x = 10, y = 30, width = 200, height = 576 }
+bpanel:createChildren()
+local bnav = UI.NavList.new{ width = bpanel:contentWidth(), groups = bigGroups(600) }
+bpanel:addChild(bnav)
+bpanel:prerender()
+bpanel:render()
+local brows = bnav._rows
+check(#brows == 602 and brows[302].header and brows[302].y == 7218 and bnav:getContentHeight() == 14442,
+    "大清單版面：600 列＋2 個標題，內容高 14442")
+reset(bnav)
+bnav:prerender()
+check(#bnav.texts == 25 and bnav.texts[1].text == "A" and bnav.texts[25].text == "Row 24",
+    "捲在頂端、可視高 576：只畫標題 A 與第 1～24 列（第 24 列一部分在可視區內），不畫其餘 577 列")
+check(brows[201].fitW == nil, "看不見的列不截字（第 200 列還沒算過）")
+bpanel:setYScroll(-4000)
+reset(bnav)
+bnav:prerender()
+local firstT, lastT = bnav.texts[1], bnav.texts[#bnav.texts]
+check(#bnav.texts == 25 and firstT.text == "Row 166" and firstT.y == 3978 + 6 and lastT.text == "Row 190",
+    "捲到 4000：畫第 166 列（上緣 3978，一部分在可視區上方）到第 190 列（上緣 4554，可視區到 4576）")
+setMouse(50, 30 + 100)
+bnav._mouseOver = true
+reset(bnav)
+bnav:prerender()
+local bhov = findRect(bnav, 0, 18 + 24 * 170, bnav.width, 24)
+check(bhov and bhov.r == colors.hover.r, "捲動後滑鼠在可視區 100px 處：hover 畫在內容座標 4098 的第 171 列（二分找列）")
+bnav._mouseOver = false
+bnav:setWidth(150)
+bpanel:setYScroll(-(18 + 24 * 199 - 100))
+reset(bnav)
+bnav:prerender()
+local longT = nil
+for _, t in ipairs(bnav.texts) do if string.sub(t.text, 1, 7) == "Row 200" then longT = t end end
+check(longT and string.sub(longT.text, -3) == "..." and string.len(longT.text) * 10 <= 150 - 30 - 8
+    and brows[201].fitW == 150 and brows[201].cut == true and #bnav.texts == 25,
+    "改寬度後才捲進來的列：照新寬度（名稱可用 112px）截字，cut 標記跟著設")
+check(brows[502].fitW == nil, "第 500 列還沒畫過")
+bnav:setSelected(500, true)
+check(bnav:focusLabel() == "Row 500 has a very long name" and brows[502].fitW == 150 and brows[502].cut == true,
+    "游標停在沒畫過的列：focusLabel 自己截字、照目前寬度判斷被截，給全名")
+selects = 0
+bnav.onSelect = onSelect
+bnav:onMouseDown(50, 7242 + 24 * 149 + 5)
+bnav:onMouseUp(50, 7242 + 24 * 149 + 5)
+check(selects == 1 and bnav:getSelected() == 450, "點第 450 列（第二組）：二分找列，選到 450")
+bnav:onMouseDown(50, 7230)
+bnav:onMouseUp(50, 7230)
+bnav:onMouseDown(50, 14442 + 5)
+bnav:onMouseUp(50, 14442 + 5)
+bnav:onMouseDown(50, -5)
+bnav:onMouseUp(50, -5)
+check(selects == 1 and bnav:getSelected() == 450, "點標題 B、內容下方、元件上方：都不選")
+local fixed = UI.NavList.new{ width = 160, height = 100, groups = bigGroups(40) }
+reset(fixed)
+fixed:prerender()
+check(#fixed.texts == 5 and fixed.texts[5].text == "Row 4", "沒有捲動容器、height 100 小於內容：只畫自己高度內的標題與第 1～4 列")
+bnav.drawRect, bnav.drawRectBorder, bnav.drawText, bnav.drawTextureScaled = noop, noop, noop, noop
+bnav.drawTextureScaledAspect = noop
+setMouse(50, 30 + 300) -- 停在第 208 列（沒被截字；提示框的配置另由 test_rev28 量）
+bnav._mouseOver = true
+getTextManager = function() return tm end
+grew = ctx.allocGrowth(function() bnav:prerender() end)
+getTextManager = keepTM
+bnav._mouseOver = false
+check(grew == 0, "大清單在捲動容器裡（找可視範圍、二分找列、hover）prerender 50 輪不配置記憶體")
+
 -- ---------- Checkbox／Slider tooltip ----------
 local box = UI.Checkbox.new{ x = 10, y = 30, label = "Box", tooltip = "Box tip" }
 local plain = UI.Checkbox.new{ x = 10, y = 60, label = "Plain" }
