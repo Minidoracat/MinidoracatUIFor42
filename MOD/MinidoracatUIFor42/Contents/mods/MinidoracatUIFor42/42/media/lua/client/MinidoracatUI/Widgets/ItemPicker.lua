@@ -73,7 +73,7 @@ local CARD_TITLE_H = 36
 local DEBOUNCE_MS = 120
 local MAX_RESULTS = 200
 local SEPARATOR = "  /  "
-local BOX_SIZE = 14 -- rev 25 多選：列首勾選框邊長（同 Checkbox 的方框退回）
+local SWITCH_W = 32 -- rev 25 多選：列尾開關寬（Skin.toggle，同 NavList 列尾開關；DESIGN.md 不用方形勾選框）
 local FOOTER_GAP = 6 -- rev 25 多選：清單與底部計數列之間
 
 local function tr(key)
@@ -217,7 +217,7 @@ end
 
 local PickCell = ISPanel:derive("MinidoracatUIItemPickCell")
 
--- 綁定時一次算好截字與幾何（render 只畫）；cell 寬度由 VirtualList 在 bind 前設好。多選時圖示前多一個勾選框
+-- 綁定時一次算好截字與幾何（render 只畫）；cell 寬度由 VirtualList 在 bind 前設好。多選時列尾多一個開關，文字讓出它的寬
 function PickCell:onBind()
     local rec = self.entry
     local picker = self.list.picker
@@ -226,11 +226,10 @@ function PickCell:onBind()
     local size = math.min(math.max(12, self.height - 12), 28)
     local iconX = PAD
     if picker.multi then
-        local box = math.min(BOX_SIZE, size)
-        self._boxSize, self._boxY = box, math.floor((self.height - box) / 2)
-        iconX = PAD + box + 8
+        self._swX = width - SWITCH_W
+        width = self._swX - 8
     else
-        self._boxSize = nil
+        self._swX = nil
     end
     local nameX = iconX + size + 8
     local original = rec.original
@@ -266,15 +265,20 @@ function PickCell:render()
     local faint = lit and colors.text or colors.textFaint
     local font = self.list.picker.font
     local icon = self._icon
-    local box = self._boxSize
-    if box then
-        -- 勾選＝框內實心方塊（不只靠顏色）；框與方塊乘 theme.alpha，同 Checkbox 的方框退回
+    local sx = self._swX
+    if sx then
+        -- 勾選＝開關打開（圓點在右，不只靠顏色）；乘 theme.alpha。畫不出來時退回 NavList 同款的小方框
+        local picker = self.list.picker
         local ca = chromeAlpha(self.theme)
-        local border = colors.border
-        self:drawRectBorder(PAD, self._boxY, box, box, (border.a or 1) * ca, border.r, border.g, border.b)
-        if self.list.picker._picked[rec.fullType] then
-            local on = colors.accent
-            self:drawRect(PAD + 3, self._boxY + 3, box - 6, box - 6, (on.a or 1) * ca, on.r, on.g, on.b)
+        local on = picker._picked[rec.fullType] == true
+        if not Skin.toggle(self, sx, 0, SWITCH_W, self.height, on, picker._toggleColors, ca) then
+            local by = math.floor((self.height - 10) / 2)
+            local b = colors.border
+            self:drawRectBorder(sx + SWITCH_W - 10, by, 10, 10, (b.a or 1) * ca, b.r, b.g, b.b)
+            if on then
+                local a = colors.accent
+                self:drawRect(sx + SWITCH_W - 8, by + 2, 6, 6, (a.a or 1) * ca, a.r, a.g, a.b)
+            end
         end
     end
     if icon then
@@ -645,6 +649,8 @@ function ItemPicker.new(opts)
         o.maxPicks = type(max) == "number" and max >= 1 and math.floor(max) or nil
         o.onPickMany = opts.onPickMany
         o._picked, o._order, o._pickWarn = {}, {}, false
+        local colors = o.theme.colors
+        o._toggleColors = { off = colors.well, on = colors.accent, border = colors.border }
     end
     o.total, o.shown = 0, 0
     o._rows = {}

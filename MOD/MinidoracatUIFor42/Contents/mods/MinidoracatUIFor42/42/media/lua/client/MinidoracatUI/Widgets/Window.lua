@@ -88,14 +88,6 @@ end
 
 local Window = ISPanel:derive("MinidoracatUIWindow")
 
-local function clampToScreen(win)
-    local sw, sh = getCore():getScreenWidth(), getCore():getScreenHeight()
-    local x = math.max(0, math.min(win:getX(), sw - win.width))
-    local y = math.max(0, math.min(win:getY(), sh - win.height))
-    if x ~= win:getX() then win:setX(x) end
-    if y ~= win:getY() then win:setY(y) end
-end
-
 local function closeRect(win)
     local size = win._titleH
     return win.width - size, 0, size, size
@@ -126,6 +118,20 @@ local function applySize(win, width, height)
         win.onResize(win, width, height)
     end
     return true
+end
+
+-- 每幀夾回螢幕。可縮放的視窗比螢幕寬或高時先縮到螢幕大小（不小於 minWidth／minHeight，照常呼叫 onResize）：
+-- 右下角把手留在畫面外就縮不回來。還是比螢幕大（不可縮放，或下限比螢幕大）時一律從右、下超出，標題列留在畫面內；
+-- 不可縮放的視窗框架不改尺寸（內容版面是 consumer 的），寬高由 consumer 夾在螢幕內（ARCHITECTURE §3.7 Window）。
+local function clampToScreen(win)
+    local sw, sh = getCore():getScreenWidth(), getCore():getScreenHeight()
+    if win.resizable and (win.width > sw or win.height > sh) then
+        applySize(win, math.min(win.width, sw), math.min(win.height, sh))
+    end
+    local x = math.max(0, math.min(win:getX(), sw - win.width))
+    local y = math.max(0, math.min(win:getY(), sh - win.height))
+    if x ~= win:getX() then win:setX(x) end
+    if y ~= win:getY() then win:setY(y) end
 end
 
 function Window:titleBarHeight()

@@ -221,6 +221,24 @@ check(nl:onFocusKey(Keyboard.KEY_RIGHT) == false and not nl._onSwitch, "鎖頭�
 getTexture = keepGT
 UI.Skin._resetForTests()
 
+-- ---------- 視窗比畫面大（Knox Pass 1212 交接第 2 件；不加 rev） ----------
+env(12, 10, 960, 540)
+local resized = {}
+local big = UI.Window.new{ x = 100, y = 50, width = 1000, height = 700, title = "W", resizable = true,
+    onResize = function(_, w, h) resized[#resized + 1] = w .. "x" .. h end }
+big:prerender()
+check(big.width == 960 and big.height == 540 and big:getX() == 0 and big:getY() == 0
+    and #resized == 1 and resized[1] == "960x540",
+    "可縮放的視窗比畫面寬高都大：縮到 960x540、貼左上，onResize 呼叫一次")
+big:prerender()
+check(#resized == 1, "縮好之後下一幀不再呼叫 onResize")
+local floor = UI.Window.new{ x = 0, y = 0, width = 300, height = 700, title = "W", resizable = true, minHeight = 600 }
+floor:prerender()
+check(floor.height == 600 and floor:getY() == 0, "下限比畫面高：只縮到 minHeight，標題列留在畫面內")
+local fixed = UI.Window.new{ x = 0, y = 100, width = 300, height = 700, title = "W" }
+fixed:prerender()
+check(fixed.height == 700 and fixed:getY() == 0, "不可縮放的視窗不改尺寸，標題列夾在畫面上緣（高度由 consumer 夾）")
+
 getTextManager, getCore = keepTM, keepCore
 ctx.joy[1] = keepJoy
 return n

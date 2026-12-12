@@ -128,7 +128,7 @@ ctx.advance(200)
 picker:prerender()
 check(itemsCalls == calls + 1 and order(picker) == "Base.C5,Base.C7,Base.C1", "搜尋重建清單（rebuild）不清掉勾選")
 
--- 列首勾選框：勾了才有實心方塊
+-- 列尾開關：勾了是 accent 開關、沒勾是 well；文字不進開關的位置
 picker.search:setText("")
 ctx.advance(200)
 picker:prerender()
@@ -138,25 +138,37 @@ local boxOn, boxOff
 for _, cell in ipairs(list.pool) do
     if cell.entry == records[1] then boxOn = cell elseif cell.entry == records[2] then boxOff = cell end
 end
-boxOn.rects, boxOn.borders = {}, {}
-boxOff.rects, boxOff.borders = {}, {}
+boxOn.rects, boxOn.borders, boxOn.texts = {}, {}, {}
+boxOff.rects, boxOff.borders, boxOff.texts = {}, {}, {}
 boxOn:render()
 boxOff:render()
-local accent = picker.theme.colors.accent
-local function hasFill(cell)
+local pc = picker.theme.colors
+local function track(cell, color)
+    local sx, ty = cell.width - 12 - 32, math.floor((cell.height - 20) / 2)
     for _, r in ipairs(cell.rects) do
-        if r.x == 15 and r.w == 8 and r.r == accent.r and r.g == accent.g and r.b == accent.b then return true end
+        if r.x == sx and r.y == ty and r.w == 32 and r.h == 20 and r.r == color.r and r.g == color.g and r.b == color.b then
+            return true
+        end
     end
     return false
 end
-local function hasBox(cell)
+local function textClear(cell)
+    for _, t in ipairs(cell.texts) do
+        if t.x + 10 * #t.text > cell._swX - 8 then return false end
+    end
+    return #cell.texts >= 2
+end
+local function squareBox(cell)
     for _, b in ipairs(cell.borders) do
-        if b.x == 12 and b.w == 14 and b.h == 14 then return true end
+        if b.w == b.h and b.w <= 14 then return true end
     end
     return false
 end
-check(hasBox(boxOn) and hasBox(boxOff) and hasFill(boxOn) and not hasFill(boxOff) and boxOn._nameX > 12 + 14 + 8 + 28,
-    "列首畫勾選框（勾選＝框內 accent 實心方塊），圖示與名稱往右讓位")
+check(track(boxOn, pc.accent) and not track(boxOn, pc.well) and track(boxOff, pc.well) and not track(boxOff, pc.accent),
+    "列尾畫開關（Skin.toggle）：勾選＝accent、沒勾＝well")
+check(boxOn._swX == boxOn.width - 12 - 32 and boxOn._iconX == 12 and boxOn._nameX == 12 + 28 + 8
+    and textClear(boxOn) and textClear(boxOff) and not squareBox(boxOn) and not squareBox(boxOff),
+    "圖示與名稱位置同單選、每行字的右緣在開關左邊 8px 以內；不畫方形勾選框")
 
 -- ---------- 完成 ----------
 picker.doneButton:forceClick()
@@ -214,7 +226,7 @@ check(plain:isOpen() and #manyCalls == 2, "單選時 done() 不做事")
 plain:prerender()
 local cell = plain.list.pool[1]
 cell:render()
-check(cell._boxSize == nil and cell._iconX == 12 and cell._nameX == 12 + 28 + 8, "單選的列沒有勾選框、圖示位置不變")
+check(cell._swX == nil and cell._iconX == 12 and cell._nameX == 12 + 28 + 8, "單選的列沒有開關、圖示位置不變")
 plain.list.onSelect(plain.list, records[4], 4)
 check(#picks == 1 and picks[1].rec == records[4] and picks[1].open == false and not plain:isOpen(),
     "單選 choose 照舊：疊層先關再回呼 onPick")
