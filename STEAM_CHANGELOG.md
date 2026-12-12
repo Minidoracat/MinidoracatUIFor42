@@ -1,18 +1,18 @@
-[h1]Minidoracat UI Library for B42 42.22.2-0.23.0[/h1]
-[i]2026-12-12[/i]
+[h1]Minidoracat UI Library for B42 42.22.2-0.23.1[/h1]
+[i]2026-12-13[/i]
+
+[b]English summary[/b]
+[list]
+[*] Resizable windows in mods that use this library no longer grow past the screen on small screens or large fonts; they shrink to fit, so the resize grip stays reachable.
+[*] Picking several items at once (for example the Economy wanted orders) now uses a switch at the end of each row instead of a square checkbox. It works the same way.
+[/list]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]確認框的按鈕不再擠出框外[/b]：使用這個函式庫的 MOD 跳出確認框（例如自由建造的「捨棄」確認）時，在俄文、德文這類字比較長的語言，或字型大小調大時，按鈕以前會互相重疊或超出框外；現在框會自動放寬到按鈕放得下，畫面不夠寬時兩顆按鈕改成上下排。
-[*] 確認框的內容長到超出畫面時，多出來的文字改成「...」，按鈕一定看得到、按得到。
+[*] [b]可以拉大小的視窗不再比畫面大[/b]：使用這個函式庫的 MOD 視窗，在小螢幕或字型大小調大時，可以拉大小的視窗以前會超出畫面下緣，右下角的拉把也跟著跑到畫面外、縮不回來；現在會自動縮到畫面放得下。
 [/list]
 
 [h3]🔄 變更[/h3]
 [list]
-[*] [b]用手把操作時，危險動作的確認框預設停在「取消」[/b]：例如捨棄、刪除這類確認，手把按 A 不會直接確認，要先移到確認鈕再按。鍵盤與滑鼠不變。
-[/list]
-
-[h3]✨ 新增[/h3]
-[list]
-[*] 側欄清單的一列可以顯示鎖頭，表示這項由伺服器設定鎖住、玩家不能改（小地圖設定視窗會用到）。
+[*] [b]挑選物品時的勾選改成開關[/b]：一次勾選多種物品的畫面（例如經濟系統的求購單），每列前面的方形勾選框改成列尾的開關，和其他設定畫面的開關一樣；點一下打開、再點一下關掉，用法不變。
 [/list]
