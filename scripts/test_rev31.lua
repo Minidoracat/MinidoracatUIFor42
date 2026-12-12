@@ -141,7 +141,7 @@ ISPanel.setY = function(self, v)
     if not self.parent then v = math.max(0, math.min(v, getCore():getScreenHeight() - self.height)) end
     self.y = v
 end
-local tall = string.rep("line\n", 30) .. "end"
+local tall = string.rep("line.\n", 30) .. "end" -- 句點結尾的行截斷後是 "line..."，不是 "line...."
 for _, o in ipairs({
     { label = "橫排", confirmText = "Planirovat dalshe", cancelText = "Sbrosit" },
     { label = "上下疊", confirmText = longOk, cancelText = longNo },

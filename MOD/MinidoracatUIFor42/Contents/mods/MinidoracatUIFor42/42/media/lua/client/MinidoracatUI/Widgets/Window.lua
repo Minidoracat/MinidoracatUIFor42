@@ -645,7 +645,7 @@ function Dialog.show(opts)
         -- 框比畫面高：內文截到放得下的行數、最後一行接 "..."，按鈕才留在畫面內（不截的話按鈕掉到畫面外）
         local last = UI.Text.fit(lines[maxLines], innerW - getTextManager():MeasureStringX(font, "..."), font)
         if last == lines[maxLines] then
-            last = last .. "..."
+            last = string.gsub(last, "%.+$", "") .. "..." -- 句點後再接 ... 會變成 "...."（RU 實機）
         end
         for i = #lines, maxLines + 1, -1 do
             lines[i] = nil
