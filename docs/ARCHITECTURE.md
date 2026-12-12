@@ -52,7 +52,8 @@ MinidoracatUI.v1 = {
                                -- rev 1：首發｜rev 2：Icons｜rev 3：painters/assets｜rev 4：art icons｜rev 5：Toast maxLines｜rev 6：導覽圖示｜rev 7：現代控制元件｜rev 8：車輛／標記圖示＋ColorPicker｜rev 9：Slider（ColorPicker 的 R/G/B 改滑桿）｜rev 10：Focus 鍵盤＋手把焦點｜rev 11：收編 Economy 的日期／表格／篩選列／物品挑選／候選輸入＋共用基礎（Text.fit、Skin.arrow、chip Button、TextField 尺寸與 clearButton、theme.alpha）｜rev 12：textDisabled 停用對比、Tabs 停用、焦點說明位置 captionSide、FilterBar 的 dateToggle／kindsDropdown／sortInHeader｜rev 13：家族工具列 Dock（§3.16）｜rev 14：Dropdown（§3.17）、12 個幾何圖示（§3.6）、onAccent／titleText／titleMuted token（§3.2）、Button／Window 的 Texture 圖示與 Button:setIcon（§3.7）｜rev 15：可選圓角（Skin 半徑形狀 round3／6／10／20、Skin.shapeOf、theme 的 radius／controlRadius／buttonShape／font，§3.2、§3.3）｜rev 16：ScrollPanel 捲動容器（§3.18）、UI.Text.wrap（§3.4）、TextField:setInvalid（§3.7）、control:focusLabel() 與 Focus 的捲動容器接線（§3.10）｜rev 17：NavList 分組側欄導覽（§3.19）、SliderRow 標籤＋滑桿＋數值列（§3.20）、Preview 效果預覽框（§3.21）、Checkbox／Slider 的 tooltip（§3.7）、斷行禁則補全形 ％ ～ 與日文小寫假名、長音（§3.4）、watch／zone 圖示（§3.6）、scrollTo 與焦點框可見判定看 focusRect（§3.10、§3.18）｜rev 18：warning token（§3.2）、斷行禁則補法文標點前後與數字和中日韓單位之間的空白（§3.4）、Window／Dialog 的 opaque 不透明本體（§3.7）與跟著它的彈出清單（opaquePopup）、Skin.solidFill（§3.3）｜rev 19：Toast 標題換行，最多兩行（§3.4）｜rev 20：ItemPicker 宇宙的 name 含車輛零件的車型（§3.14）｜rev 21：Toast 右上固定一欄與玩家位置、紀錄、預設 5 秒與游標暫停；通知紀錄視窗、移動模式與 Dock 入口（toastHistory）；bell 圖示（§3.4、§3.6、§3.16）
                                -- ｜rev 22：TileGrid 方格清單（§3.22）、card token（§3.2）｜rev 23：ModOptionsBackup 設定備份與逐筆補回（§3.23）｜rev 24：WhatsNew 更新概要通知（§3.24）｜rev 25：ItemPicker 多選模式（§3.14）｜rev 26：Dialog 不擋操作（opts.modal／anchor，§3.7）｜rev 27：Dock 玩家設定（閒置時不透明度、入口顯示、設定視窗、鍵盤把手、register 回原因、溢出換行，§3.16）｜rev 28：TextField 同步的 onTextChange、Tabs 逐項提示（§3.7）、NavList 截字列的全名提示（§3.19）、Icons `undo`（§3.6）
                                -- ｜rev 29：Toast 寬度跟字型大小放大、`Toast.currentWidth()`（§3.4）｜rev 30：NavList 列尾分段選擇（§3.19）
-                               -- ｜rev 31：Dialog 框寬放得下按鈕（大字級放寬、畫面寬放不下就上下疊）、danger 框手把預設在取消（§3.7）
+                               -- ｜rev 31：Dialog 框寬放得下按鈕（大字級放寬、畫面寬放不下就上下疊）、danger 框手把預設在取消（§3.7）；
+                               --   NavList 列尾鎖頭 items[i].lock（§3.19）
     CAPABILITIES = {           -- 功能探測（分期發布的相容手段）
         theme        = true,
         skin         = true,
@@ -104,6 +105,7 @@ MinidoracatUI.v1 = {
         toastFontWidth = false, -- rev 29：Toast 寬度跟 NewSmall 字高放大、Toast.currentWidth()（Widgets/Toast.lua，與 toast 同檔）
         navListChoice = false,  -- rev 30：NavList 的列尾分段選擇 items[i].choice（Widgets/NavList.lua，與 navList 同檔）
         dialogFit    = false,  -- rev 31：Dialog 框寬放得下按鈕、danger 框手把預設在取消（Widgets/Window.lua，與 dialog 同檔）
+        navListLock  = false,  -- rev 31：NavList 列尾鎖頭 items[i].lock（Widgets/NavList.lua，與 navList 同檔）
     },
     Theme = <module>,
     Skin  = <module>,          -- 正式繪製 API（fill/border/dot/fits/toggle/slider/arrow），adapter 直接取用（§3.3）
@@ -245,6 +247,9 @@ local ok = UI ~= nil and UI.API_MAJOR == 1 and UI.API_REVISION >= 1
 -- rev 31 Dialog 框寬：consumer 不用改。dialogFit 為 true 時 opts.width 是最小寬，框架自己放寬到按鈕列放得下（最多畫面寬，
 -- 再放不下就上下疊），沒給 width 時預設寬跟字高放大；不必再自己量按鈕或照字級算寬。舊框架上要自保才看旗標：
 --   local width = (not UI.CAPABILITIES.dialogFit) and myMeasuredWidth or nil
+-- rev 31 NavList 列尾鎖頭：伺服器鎖住、玩家改不了的列給 lock = true，同時給停用的 switch 當舊框架的退路
+-- （navListLock 為 false 時照舊畫停用開關）：
+--   { id = k, label = name, lock = locked(k), switch = { get = ..., set = ..., enabled = function() return not locked(k) end } }
 -- ok == false → 走 adapter 的直角退回，不帶半套狀態運行
 ```
 
@@ -891,7 +896,7 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
 
 **不做的事**：不做水平捲動、平滑捲動、慣性；不做捲軸自動隱藏；不虛擬化（大清單仍用 VirtualList §3.5）；巢狀容器的閱讀順序只以最外層容器成塊排序。
 
-### 3.19 NavList 分組側欄導覽（API rev 17；rev 28 全名提示；rev 30 分段選擇）
+### 3.19 NavList 分組側欄導覽（API rev 17；rev 28 全名提示；rev 30 分段選擇；rev 31 鎖頭）
 
 `Widgets/NavList.lua`，`UI.NavList`（`CAPABILITIES.navList`）。設定視窗左欄：群組標題＋每列圖示、名稱與選用的列尾控制項（開關；rev 30 起也可以是分段選擇）。遵守 §3.7「共通」契約；只需要原生 `ISPanel`，Focus 選用（缺席時只能用滑鼠）。首個 consumer：MiniMap 設定視窗（外層放 `UI.ScrollPanel`）。
 
@@ -917,6 +922,7 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
   - 滑鼠：按下與放開在同一列同一格才算（控制項左側多算 4px，右內距歸最後一格）；點非目前段＝`set(id)` 再讀回，點目前段不呼叫；精簡模式點左半＝上一個、右半＝下一個（循環；沒有選中段時上一個到最後一個、下一個到第 1 個）。都不改選取、不呼叫 `onSelect`。
   - 焦點／手把：控制項的每一段是一格（精簡模式 `"<"` `">"` 2 格，開關 1 格）。右＝從列進到第 1 格、在控制項上往右一格，最後一格回 false（手把移到下一個目標）；左＝往左一格，第 1 格再左回到列；左右只移游標、不改值。Enter／小鍵盤 Enter／Space／手把 A 在段上＝選那一段（已選中不呼叫），在 `"<"` `">"` 上＝上一個／下一個。換列時新列有可用控制項就留在控制項上，格號夾進新列的格數但不寫回（經過開關或兩段列再回三段列，游標回原格）。`focusRect()` 框住那一格（高＝列高－4）；說明不另加字串（焦點框逐段移動就是提示），`focusLabel()` 在精簡模式停在控制項上、目前選項被截字時回選項全名，其餘照舊。
   - 開關列的外觀與行為不變（開關＝1 格，逐鍵同 rev 29）。
+- **列尾鎖頭（rev 31，`CAPABILITIES.navListLock`）**：`lock = true`（只認布林 true）時，列尾在開關的位置（寬 32、靠右內距 8）置中畫 16px `lock` 圖示（`textMuted`；整列停用時 `textDisabled`），`switch` 與 `choice` 都忽略：不畫、點了不呼叫 `set`、列尾沒有焦點停點（右鍵不進控制項）。名稱可用寬照開關列扣（同一組有開關也有鎖頭的列，名稱截在同一處）。選取、hover、點列（含點在鎖頭上）、全名提示照常。圖示缺貼圖時只少鎖頭（Icons.draw 回 false）。用途：伺服器設定鎖住、玩家改不了的分類（小地圖設定視窗）。舊框架不認 `lock`：consumer 同時給 `switch.enabled` 回 false，舊框架就畫停用開關。
 - prerender 零 table／closure 配置（含每幀 `refresh` 重讀），自行守 `isCollapsed`。
 - **只畫看得到的列**（2026-12-05，自由建造 Issue #18：574 列的左欄每幀全畫）：prerender 只處理和可視範圍相交的列；可視範圍＝自己的高，再和每個 `UI.ScrollPanel` 祖先的可視區取交集（ScrollPanel 以 stencil 裁成自己的框，巢狀時是交集），其他祖先不裁。看不見的列不截字，捲進來那一幀才算；`focusLabel()`、點擊、按鍵自己先截字，不依賴畫過。找列（可視範圍的第一列、滑鼠下的列）用二分搜尋，每幀成本跟看得到的列數走、不跟總列數走。外觀與行為不變，consumer 不用改。
 
@@ -1059,7 +1065,7 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
 | API rev 28 自由建造用的輸入與提示 | TextField 的 `onTextChange` 同步回呼、Tabs 逐項提示（停用項也顯示）（§3.7）；NavList 截字列的全名提示、`focusLabel()` 去頭尾空白（§3.19）；Icons `undo`（§3.6） | `scripts/test_rev28.lua`（見 §7）；ui-e2e `textfield-sync-sp`（原生框對照＋框架 `onTextChange`：同一輪的貼上、全選、複製）、`rev28-sp`（NavList 與停用頁籤的提示截圖）、`render-sp`（65 個圖示） |
 | API rev 29 通知寬度跟字型大小 | Toast 寬度照 NewSmall 字高放大（×1.06 餘量、夾在螢幕寬內）、`Toast.currentWidth()`、玩家位置存讀保住右緣、移動模式範例框照目前寬度；紀錄視窗時間欄保留寬照最寬的時間字串（§3.4） | `scripts/test_rev29.lua`（見 §7）；ui-e2e `toast-font-sp`（字型大小 1／3／4／5 × 原版／CatLang 的更新概要與一般通知） |
 | API rev 30 NavList 分段選擇 | NavList 列尾 `choice`：2–3 個選項選一個、列寬不夠改精簡模式、鍵盤與手把逐段移動（§3.19） | `scripts/test_rev30.lua`（見 §7）；ui-e2e `rev30-sp`（完整模式、字級 5 與長德文、窄側欄的精簡模式、背景真點擊與真按鍵、手把離開） |
-| API rev 31 確認框放得下按鈕 | Dialog 框寬至少放得下按鈕列、預設寬跟字高放大、夾畫面寬、放不下就上下疊；danger 框手把預設在取消（§3.7） | `scripts/test_rev31.lua`（見 §7）；ui-e2e `dialog-fit-sp`（RU／DE、字型大小 5、960×540 的長按鈕框與上下疊）；借跑自由建造 `planui-sp` 的捨棄確認 |
+| API rev 31 確認框放得下按鈕 | Dialog 框寬至少放得下按鈕列、預設寬跟字高放大、夾畫面寬、放不下就上下疊；danger 框手把預設在取消（§3.7）；NavList 列尾鎖頭 `lock`（§3.19） | `scripts/test_rev31.lua`（見 §7）；ui-e2e `dialog-fit-sp`（RU／DE、字型大小 5、960×540 的長按鈕框與上下疊）；借跑自由建造 `planui-sp` 的捨棄確認 |
 
 首發 Workshop 在 v0.1 完成即可（照 AGENTS.md 發布流程）；每期 `API_REVISION` +1 並更新 `CAPABILITIES`。
 
@@ -1124,7 +1130,7 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
     - rev28：`API_REVISION` 28 與三個旗標（V1 預設 false、模組檔載入後 true）。TextField：模擬原生貼上（先改內容、同一堆疊呼叫 `onTextChange`）時回呼一次、拿到全文、回呼裡 `setText("")` 後框內 0 字、下一幀 `onChange` 不補報；回呼裡不改字時下一幀 `onChange` 照常報一次；回呼裡 `setText` 非空字串也不補報；沒給 `onTextChange` 不接原生回呼；不重入；consumer 出錯由框架接住不再丟、旗標重設、下一次照常。Tabs：照原版 `ISButton:updateTooltip` 寫的提示框 stub（剛建時寬高 0、`doLayout` 才排版），停在有提示的項顯示在下方 8px、移到沒提示的項收掉、停用項與整列停用照樣顯示、`setItemTooltip` 設定與清除、靠螢幕右下角時第一幀就翻到上方並往左夾、元件不留 `tooltip`。NavList：截字列顯示去頭尾空白的全名、沒截的列與標題列與開關上沒有、停用列照樣顯示、`focusLabel()` 去頭尾空白、`setGroups` 換短名後收掉；提示顯示中 prerender 50 輪零配置。`undo` 對到 `mui_icon_undo.png`。零配置量測在同一個迴圈裡先跑一輪再量（`collect` 縮掉的 Lua 堆疊第一輪會長回來；`test_rev14_dropdown.lua` 同時改成這樣）。
     - rev29：`API_REVISION` 29、`toastFontWidth`（Toast 載入後 true）、`Toast.WIDTH` 仍 300（切片也在上面的載入清單裡，排在 rev28 後）。字高 12／16／18／19／20／25／26／30／33／34／38 的寬度表逐值相等；字高 16／26／38 的通知寬＝`currentWidth`、第一行字數＝(寬 − 16)／10、排滿 `maxLines`、自動欄右緣都在 1802；螢幕寬 640＋字高 38 寬 608 且整則在畫面內、螢幕寬 320 仍 300；字高 38 `setAnchor(5000, 0)` 夾成 1190；存檔多 `w`、字高 16 存的 x 1500 在字高 38 讀回 1070、左半部照舊、舊存檔沒 `w` 當 300；存檔多 `r`、左半部 x 750 在字高 26 讀回再存、換回字高 16 讀回仍 750；移動模式字高 26 範例框寬 505、起點 1297、拖到最右夾住、完成存框的位置；紀錄視窗時間欄保留寬 158。違規證明：餘量改 1.0、拿掉螢幕寬夾限、`_create` 斷行或建框用 `WIDTH`、讀回不保右緣、讀回不認 `r`、範例框或 `moveFrame` 用 `WIDTH`、時間欄固定 96，各至少一項轉紅（2026-11-17）。主檔的大字級樣本同時加長到字高 38 也排滿行數。
     - rev30：`API_REVISION` 30 與 `navListChoice`（V1 預設 false、缺原生 ISPanel 時維持 false；自檢重載 V1 前先清全域，結束時全域 facade 還原）。正規化（有效選項不到 2 個、`get` 不是函式、`options` 不是 table 當作沒有；略過無效與重複選項、`tostring(id)`；`choice` 優先、無效退回 `switch`）；狀態快取（拋錯或對不到＝沒有選中段、每幀不重讀、`refresh` 讀一次、`choice.enabled` 與整列停用）；寬 400 的框、選中底、底線、段名位置與顏色、hover 與停用不 hover；寬 260 完整、259 精簡、160 的精簡框與截字、44 不畫出列；滑鼠（點非目前段 set 一次且游標停在那段、目前段不呼叫、不同段或不同列不算、左側 4px、段界 269／270／345／346、右內距的歸屬、拒絕時讀回、停用、拋錯、精簡模式四個循環方向與中點 117／118、不改選取）；提示（完整模式控制項上不顯示列全名、精簡模式顯示選項全名）；鍵盤與手把（逐段移動不改值、最後一段鍵盤留著／手把離開、Enter 選段、換列保留格號並夾限、停用列回列停點、精簡模式兩格與 `focusLabel`）；`set` 裡 `setGroups`（鍵盤 Enter 不炸；滑鼠點段時游標用 `setGroups` 定的、上下鍵照常）；完整＋精簡 prerender、`refresh`、`focusRect`／`focusLabel` 50 輪零配置。
-    - rev31：`API_REVISION` 31 與 `dialogFit`（V1 預設 false、Controls 缺席時維持 false）。字高 12 預設寬照舊 360、置中；consumer 寬放得下按鈕時照用；字高 38 預設寬 822、兩顆鈕在內距裡且不重疊、內文每行放得下且內寬＝框寬 − 24；consumer 給 360 但按鈕列放不下時放寬到剛好；寬比畫面寬夾到畫面寬；960 寬放不下兩顆時上下疊（取消在上、各滿內寬、高度含兩列）、滿內寬放得下的標題不截字；單顆比畫面寬時滿內寬、截字、全名進提示；上下疊＋游標右下角時框整個在游標上方、游標上方放不下時框不移；內文比畫面高時截行接 "..."、框在畫面內、按鈕在框底不重疊（該段把 `ISPanel.setX／setY` 臨時換成原版「沒有 parent 就夾回畫面」語意，橫排與上下疊各一）；上下疊時 Tab 先到取消；danger 框手把預設在取消、按 A＝取消、手把接手時鍵盤 Enter 也按取消，單鈕 danger 在確認，非 danger 在確認。違規證明：換回 rev 30 的 `Window.lua` 有 14 條轉紅（2026-12-12）。
+    - rev31：`API_REVISION` 31 與 `dialogFit`（V1 預設 false、Controls 缺席時維持 false）。字高 12 預設寬照舊 360、置中；consumer 寬放得下按鈕時照用；字高 38 預設寬 822、兩顆鈕在內距裡且不重疊、內文每行放得下且內寬＝框寬 − 24；consumer 給 360 但按鈕列放不下時放寬到剛好；寬比畫面寬夾到畫面寬；960 寬放不下兩顆時上下疊（取消在上、各滿內寬、高度含兩列）、滿內寬放得下的標題不截字；單顆比畫面寬時滿內寬、截字、全名進提示；上下疊＋游標右下角時框整個在游標上方、游標上方放不下時框不移；內文比畫面高時截行接 "..."、框在畫面內、按鈕在框底不重疊（該段把 `ISPanel.setX／setY` 臨時換成原版「沒有 parent 就夾回畫面」語意，橫排與上下疊各一）；上下疊時 Tab 先到取消；danger 框手把預設在取消、按 A＝取消、手把接手時鍵盤 Enter 也按取消，單鈕 danger 在確認，非 danger 在確認。NavList 鎖頭：`navListLock` 載入後 true（V1 預設 false）；`lock = true` 的開關列與分段列都在開關位置畫 16px 鎖頭、`switch`／`choice` 不生效，沒帶 `lock` 的列照舊是開關；名稱截字寬度同開關列；點鎖頭不呼叫 `set`、照常選取；右鍵不進控制項。違規證明：換回 rev 30 的 `Window.lua` 有 14 條轉紅、換回加鎖頭前（`2ae0077`）的 `NavList.lua` 有 3 條轉紅（2026-12-12）。
 - `scripts/verify_mod.py`：涵蓋靜態掃描、皮膚與圖示驗證、圖表匯入相容性及 Lua 煙霧測試。後者另守住原生置頂選項、通知遞補置頂，以及首次／捲動綁定失敗後可刷新恢復。本機缺 Pillow 時用 `uv run --with pillow scripts/verify_mod.py`，SKIP 不算完成；原生 GPU 視覺仍須實機確認。
 - 下游 consumer 的測試以同層 repo 相對路徑（或 `MUI_LUA`）載入本框架 V1.lua；缺框架時一律 SKIP-not-PASS。
 - 實機：每期完成定義都含遊戲內實測；MP 路徑在 dedicated（`getTexture` 回 null 環境）至少驗一次退回。

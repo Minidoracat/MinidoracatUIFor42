@@ -865,7 +865,8 @@ MinidoracatUI.v1 = {
     -- rev 30：NavList 的列尾分段選擇 items[i].choice（2–3 個選項選一個，放不下改精簡模式；Widgets/NavList.lua，
     --         navListChoice；同時給 switch 與 choice 時 choice 生效）
     -- rev 31：Dialog 的框寬放得下按鈕列（opts.width 變成最小寬、夾在畫面寬內，畫面寬放不下就上下疊）、沒給 width 時
-    --         預設寬跟字高放大；danger 框的手把預設焦點在「取消」（Widgets/Window.lua，dialogFit；不帶新欄位也生效）
+    --         預設寬跟字高放大；danger 框的手把預設焦點在「取消」（Widgets/Window.lua，dialogFit；不帶新欄位也生效）；
+    --         NavList 列尾鎖頭 items[i].lock（Widgets/NavList.lua，navListLock）
     API_REVISION = 31,
     CAPABILITIES = {
         theme = true,
@@ -921,6 +922,7 @@ MinidoracatUI.v1 = {
         toastFontWidth = false,   -- rev 29：Toast 寬度跟字高放大、Toast.currentWidth()（Widgets/Toast.lua，與 toast 同檔）
         navListChoice = false,    -- rev 30：NavList 的列尾分段選擇（Widgets/NavList.lua，與 navList 同檔）
         dialogFit = false,        -- rev 31：Dialog 框寬放得下按鈕、danger 框手把預設在取消（Widgets/Window.lua，與 dialog 同檔）
+        navListLock = false,      -- rev 31：NavList 列尾鎖頭 items[i].lock（Widgets/NavList.lua，與 navList 同檔）
     },
     Theme = Theme,
     Skin = Skin,

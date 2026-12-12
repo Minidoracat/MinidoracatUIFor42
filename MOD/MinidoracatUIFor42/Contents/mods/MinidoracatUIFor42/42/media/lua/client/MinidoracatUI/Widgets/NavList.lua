@@ -8,8 +8,11 @@
 --                switch = { get = fn() -> bool, set = fn(bool), enabled = fn() -> bool | nil } | nil,
 --                choice = { options = { { id, label }, ... }, get = fn() -> id, set = fn(id),
 --                           enabled = fn() -> bool | nil } | nil,       -- rev 30，2 個以上有效選項才算
+--                lock = bool | nil,                                  -- rev 31，true＝列尾畫鎖頭
 --                enabled = fn() -> bool | nil }, ... } }, ... }
 --   同時給 switch 與 choice：choice 生效（rev 29 以下的框架只認 switch，consumer 兩個都給就能自動退回開關）。
+--   rev 31（CAPABILITIES.navListLock）：lock = true 時列尾在開關的位置畫鎖頭圖示，不畫開關或分段、不切換（switch／
+--   choice 都忽略，列尾沒有焦點停點）；選取、hover、點列照常。舊框架不認 lock：consumer 同時給停用的 switch 就退回停用開關。
 --   方法：setGroups(groups)、setSelected(id, silent)、getSelected()、getContentHeight()、refresh()
 --   回呼：onSelect(target, id, nav)——選取實際改變時（點列、Enter／Space／手把 A、非 silent 的 setSelected）
 --
@@ -230,7 +233,7 @@ local function refit(nav, row)
         row.fit = UI.Text.fit(row.title, w - PAD * 2, UIFont.Small)
         return
     end
-    local ctl = row.switch and SWITCH_W + SWITCH_GAP or 0
+    local ctl = (row.switch or row.lock) and SWITCH_W + SWITCH_GAP or 0
     local c = row.choice
     if c then
         local room = w - labelX() - PAD - SWITCH_GAP
@@ -482,7 +485,10 @@ function NavList:prerender()
                 pcall(drawTextureIcon, self, icon, PAD, iy, ICON, en and 1 or DISABLED_ALPHA)
             end
             self:drawText(row.fit, tx, y + math.floor((h - fontH) / 2), color.r, color.g, color.b, color.a or 1, font)
-            if row.choice then
+            if row.lock then
+                local lc = en and colors.textMuted or disabledColor(colors)
+                Icons.draw(self, "lock", sx + math.floor((SWITCH_W - ICON) / 2), iy, ICON, lc, lc.a or 1) -- 缺圖：只少鎖頭
+            elseif row.choice then
                 drawChoice(self, row, row.choice, i == hovered and overCell or 0, colors, ca, shape)
             elseif row.switch then
                 local a = (row.swEn and 1 or DISABLED_ALPHA) * ca
@@ -607,13 +613,14 @@ function NavList:setGroups(groups)
                             if type(sw) ~= "table" or type(sw.get) ~= "function" then
                                 sw = nil
                             end
-                            local ch = parseChoice(it.choice, self.font)
-                            if ch then
+                            local lock = it.lock == true
+                            local ch = not lock and parseChoice(it.choice, self.font) or nil
+                            if ch or lock then
                                 sw = nil
                             end
                             local label = type(it.label) == "string" and it.label or tostring(it.id)
                             rows[#rows + 1] = { id = it.id, label = label, tip = string.match(label, "^%s*(.-)%s*$"),
-                                icon = it.icon, switch = sw, choice = ch, enabledFn = it.enabled, y = y, h = rowH }
+                                icon = it.icon, switch = sw, choice = ch, lock = lock, enabledFn = it.enabled, y = y, h = rowH }
                             y = y + rowH
                         end
                     end
@@ -808,5 +815,6 @@ UI.NavList = NavList
 UI.CAPABILITIES.navList = true
 UI.CAPABILITIES.navListTip = ISButton ~= nil and ISButton.updateTooltip ~= nil
 UI.CAPABILITIES.navListChoice = true -- rev 30：列尾分段選擇（與 navList 同檔）
+UI.CAPABILITIES.navListLock = true -- rev 31：列尾鎖頭（items[i].lock）
 
 return NavList

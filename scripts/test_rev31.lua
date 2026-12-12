@@ -61,10 +61,10 @@ local saved = MinidoracatUI
 MinidoracatUI = nil
 dofile(ctx.MOD_LUA .. "V1.lua")
 local fresh = MinidoracatUI.v1
-local before = fresh.CAPABILITIES.dialogFit == false
+local before = fresh.CAPABILITIES.dialogFit == false and fresh.CAPABILITIES.navListLock == false
 dofile(ctx.MOD_LUA .. "Widgets/Window.lua") -- Controls 沒載入（require 在 harness 找不到）
 check(before and fresh.CAPABILITIES.dialogFit == false and fresh.CAPABILITIES.dialog == false,
-    "V1 預設 dialogFit = false；Controls 缺席時跟 dialog 一起維持 false")
+    "V1 預設 dialogFit = false、navListLock = false；Controls 缺席時 dialogFit 跟 dialog 一起維持 false")
 MinidoracatUI = saved
 
 -- ---------- 字高 <= 16：外觀不變 ----------
@@ -180,6 +180,46 @@ UI.Dialog.close(d)
 d = show{ text = "Save?", confirmText = "Save", cancelText = "Later" }
 check(F.focused() == d._confirm, "不是 danger：手把預設焦點照舊在「確認」")
 UI.Dialog.close(d)
+
+-- ---------- NavList 列尾鎖頭（navListLock）----------
+-- 起因：小地圖設定視窗，伺服器沙盒關掉的分類左欄用鎖頭取代開關（MiniMap 2026-12-12 審核頁定案）
+check(UI.CAPABILITIES.navListLock == true and UI.NavList ~= nil, "NavList.lua 載入後 navListLock 翻 true")
+local keepGT = getTexture
+getTexture = function(p) return { path = p } end
+UI.Skin._resetForTests()
+local toggles = 0
+local function bump() toggles = toggles + 1 end
+local LONG = string.rep("L", 30) -- 300px，放不下
+local nl = UI.NavList.new{ x = 0, y = 0, width = 300, groups = { { items = {
+    { id = "locked", label = LONG, lock = true,
+        switch = { get = function() return true end, set = bump, enabled = function() return false end } },
+    { id = "plain", label = LONG, switch = { get = function() return false end, set = bump } },
+    { id = "lockch", label = "Choice", lock = true, choice = { options = { { id = "a", label = "A" }, { id = "b", label = "B" } },
+        get = function() return "a" end, set = bump } },
+} } } }
+local tex = {}
+nl.drawTextureScaled = function(_, t, tx, ty, tw) tex[#tex + 1] = { path = t.path, x = tx, y = ty, w = tw } end
+nl:prerender()
+local locks = 0
+for _, t in ipairs(tex) do
+    if t.path == "media/ui/MinidoracatUI/mui_icon_lock.png" and t.x == 300 - 8 - 32 + 8 and t.w == 16 then
+        locks = locks + 1
+    end
+end
+local r1, r2, r3 = nl._rows[1], nl._rows[2], nl._rows[3]
+check(locks == 2 and r1.switch == nil and r3.choice == nil and r2.switch ~= nil,
+    "lock = true：開關的位置畫 16px 鎖頭（兩列），switch／choice 都不生效；沒帶 lock 的列照舊是開關")
+check(r1.fit == r2.fit and r1.cut, "鎖頭佔開關的位置：名稱截字寬度和開關列相同")
+nl:onMouseDown(270, 12)
+nl:onMouseUp(270, 12)
+check(toggles == 0 and nl:getSelected() == "locked", "點鎖頭：不呼叫 set，照常選取那一列")
+nl:onMouseDown(270, 36)
+nl:onMouseUp(270, 36)
+check(toggles == 1, "沒帶 lock 的開關照舊切換")
+nl._cursor, nl._onSwitch = 1, false
+check(nl:onFocusKey(Keyboard.KEY_RIGHT) == false and not nl._onSwitch, "鎖頭列沒有列尾停點：右鍵不進控制項")
+getTexture = keepGT
+UI.Skin._resetForTests()
 
 getTextManager, getCore = keepTM, keepCore
 ctx.joy[1] = keepJoy
