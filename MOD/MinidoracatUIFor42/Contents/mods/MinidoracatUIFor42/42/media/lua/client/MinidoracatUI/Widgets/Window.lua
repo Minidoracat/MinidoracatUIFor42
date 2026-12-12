@@ -436,7 +436,8 @@ if not (Button and TextField and TextWrap) then
     return Window -- Controls 或 TextWrap 缺席：只提供 Window，dialog 能力維持 false
 end
 
-local DIALOG_WIDTH = 360
+local DIALOG_WIDTH = 360 -- 字高 <= BASE_FONT_H 時的預設寬；更大時內寬照字高等比放大（rev 31，同 Toast 寬度）
+local BASE_FONT_H = 16 -- 原版字型大小 1 的字高
 local DIALOG_PAD = 12
 local BUTTON_MIN_WIDTH = 80
 local BUTTON_GAP = 8
@@ -585,6 +586,7 @@ end
 --       width?, theme?, font?, onResult(ok, inputText)?, opaque?（rev 18，同 Window.new）,
 --       modal?（rev 26：預設 true；false＝不鋪 guard、Enter 只在焦點框亮著時收）,
 --       anchor?（rev 26：nil＝畫面置中；"mouse"＝框的中心對準游標）
+-- width 是最小寬（rev 31，dialogFit）：放不下按鈕列就放寬，最多畫面寬；畫面寬也放不下就上下疊、每顆滿寬。
 -- 回傳 dialog（Window 實例，已 addToUIManager）。同時只允許一個：新開先以 cancel 關掉舊的。
 function Dialog.show(opts)
     opts = opts or {}
@@ -594,18 +596,49 @@ function Dialog.show(opts)
     local theme = opts.theme or UI.Theme.create()
     local font = opts.font or theme.font or UIFont.Small
     local fontH = getTextManager():getFontHeight(font)
-    local width = opts.width or DIALOG_WIDTH
-    local innerW = width - DIALOG_PAD * 2
-    local lines = wrapText(opts.text, innerW, font)
     local buttonH = fontH + 10
     local titleH = math.max(24, fontH + 10)
+    local sw, sh = getCore():getScreenWidth(), getCore():getScreenHeight()
 
-    local height = titleH + DIALOG_PAD + #lines * fontH + DIALOG_PAD + buttonH + DIALOG_PAD
+    -- 按鈕先建、量好寬，框寬才定得下來（rev 31：以前固定 360，大字級時取消鈕蓋到確認鈕上）
+    local dialog
+    local confirm = Button.new{
+        x = 0, y = 0, height = buttonH, title = opts.confirmText or "OK",
+        style = opts.danger and "danger" or "primary", theme = theme, font = font,
+        onClick = function() finish(dialog, true) end,
+    }
+    local rowW = math.max(BUTTON_MIN_WIDTH, confirm.width)
+    local cancel = nil
+    if opts.cancelText then
+        cancel = Button.new{
+            x = 0, y = 0, height = buttonH, title = opts.cancelText,
+            style = "normal", theme = theme, font = font,
+            onClick = function() finish(dialog, false) end,
+        }
+        rowW = rowW + BUTTON_GAP + math.max(BUTTON_MIN_WIDTH, cancel.width)
+    end
+
+    local width = opts.width
+    if width == nil then
+        width = DIALOG_WIDTH
+        if fontH > BASE_FONT_H then
+            width = math.floor((DIALOG_WIDTH - DIALOG_PAD * 2) * fontH / BASE_FONT_H) + DIALOG_PAD * 2
+        end
+    end
+    width = math.min(math.max(width, rowW + DIALOG_PAD * 2), sw)
+    local innerW = width - DIALOG_PAD * 2
+    local stacked = rowW > innerW
+    local buttonsH = buttonH
+    if stacked and cancel then
+        buttonsH = buttonH * 2 + BUTTON_GAP
+    end
+    local lines = wrapText(opts.text, innerW, font)
+
+    local height = titleH + DIALOG_PAD + #lines * fontH + DIALOG_PAD + buttonsH + DIALOG_PAD
     local inputH = fontH + 10
     if opts.input then
         height = height + inputH + DIALOG_PAD
     end
-    local sw, sh = getCore():getScreenWidth(), getCore():getScreenHeight()
     local x, y = math.floor((sw - width) / 2), math.floor((sh - height) / 2)
     if opts.anchor == "mouse" then
         -- 讀全域 getMouseX／Y（不快取成 local）。夾回畫面在這裡先算：每幀的 clampToScreen 只保證在畫面內，
@@ -613,12 +646,11 @@ function Dialog.show(opts)
         local mx, my = math.floor(getMouseX()), math.floor(getMouseY())
         x = math.max(0, math.min(mx - math.floor(width / 2), sw - width))
         y = math.max(0, math.min(my - math.floor(height / 2), sh - height))
-        if my >= y + height - DIALOG_PAD - buttonH then
+        if my >= y + height - DIALOG_PAD - buttonsH then
             y = math.max(0, math.min(my - height - ANCHOR_GAP, sh - height))
         end
     end
 
-    local dialog
     dialog = newWindow(DialogWindow, {
         x = x, y = y,
         width = width, height = height,
@@ -653,25 +685,31 @@ function Dialog.show(opts)
         y = y + inputH + DIALOG_PAD
     end
 
-    local right = width - DIALOG_PAD
-    local confirm = Button.new{
-        x = 0, y = y, height = buttonH, title = opts.confirmText or "OK",
-        style = opts.danger and "danger" or "primary", theme = theme, font = font,
-        onClick = function() finish(dialog, true) end,
-    }
-    confirm:setWidth(math.max(BUTTON_MIN_WIDTH, confirm.width))
-    confirm:setX(right - confirm.width)
+    if stacked then
+        -- 上下疊：取消在上、確認在下（閱讀順序同橫排：Tab 先到取消），每顆滿內寬，放不下的標題自動截字
+        if cancel then
+            cancel:setWidth(innerW)
+            cancel:setX(DIALOG_PAD)
+            cancel:setY(y)
+            y = y + buttonH + BUTTON_GAP
+        end
+        confirm:setWidth(innerW)
+        confirm:setX(DIALOG_PAD)
+    else
+        -- 橫排靠右：[取消][確認]
+        local right = width - DIALOG_PAD
+        confirm:setWidth(math.max(BUTTON_MIN_WIDTH, confirm.width))
+        confirm:setX(right - confirm.width)
+        if cancel then
+            cancel:setWidth(math.max(BUTTON_MIN_WIDTH, cancel.width))
+            cancel:setX(right - confirm.width - BUTTON_GAP - cancel.width)
+            cancel:setY(y)
+        end
+    end
+    confirm:setY(y)
     dialog:addChild(confirm)
     dialog._confirm = confirm
-    right = right - confirm.width - BUTTON_GAP
-    if opts.cancelText then
-        local cancel = Button.new{
-            x = 0, y = y, height = buttonH, title = opts.cancelText,
-            style = "normal", theme = theme, font = font,
-            onClick = function() finish(dialog, false) end,
-        }
-        cancel:setWidth(math.max(BUTTON_MIN_WIDTH, cancel.width))
-        cancel:setX(right - cancel.width)
+    if cancel then
         dialog:addChild(cancel)
         dialog._cancel = cancel
     end
@@ -692,9 +730,10 @@ function Dialog.show(opts)
     if dialog._input then
         dialog._input:focus()
     end
-    -- 手把玩家（addToUIManager 已接手焦點）：焦點預設在「確認」，A＝確認、B＝取消
+    -- 手把玩家（addToUIManager 已接手焦點）：焦點預設在「確認」，A＝確認、B＝取消；
+    -- danger 框預設在「取消」（rev 31），連按兩下 A 不會直接做掉不可回復的事
     if Focus and Focus.holdsJoypad(dialog) then
-        Focus.focusControl(confirm, true)
+        Focus.focusControl(opts.danger and cancel or confirm, true)
     end
     return dialog
 end
@@ -702,5 +741,6 @@ end
 UI.Dialog = Dialog
 UI.CAPABILITIES.dialog = true
 UI.CAPABILITIES.dialogModeless = true -- rev 26：Dialog.show 的 opts.modal／anchor
+UI.CAPABILITIES.dialogFit = true -- rev 31：框寬放得下按鈕（畫面寬放不下就上下疊）、danger 框手把預設焦點在取消
 
 return Window

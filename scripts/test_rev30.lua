@@ -21,7 +21,7 @@ fh:close()
 MinidoracatUI = nil -- V1 是 `MinidoracatUI = MinidoracatUI or {}`：不清掉會把共用表的 .v1 換成新 facade
 load(src, "@V1.lua")()
 local fresh = MinidoracatUI.v1
-check(fresh.API_REVISION == 30 and fresh.CAPABILITIES.navListChoice == false, "V1：API_REVISION 30，navListChoice 預設 false")
+check(fresh.API_REVISION >= 30 and fresh.CAPABILITIES.navListChoice == false, "V1：API_REVISION 至少 30，navListChoice 預設 false")
 local keepPanel = ISPanel
 ISPanel = nil
 local okN = pcall(dofile, ctx.MOD_LUA .. "Widgets/NavList.lua")

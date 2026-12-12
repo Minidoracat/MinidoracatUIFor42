@@ -1,0 +1,150 @@
+-- 切片 rev 31：Dialog 框寬放得下按鈕列（dialogFit）。契約見 smoke_harness.lua 的切片載入器註解。
+-- 起因：自由建造 1212 實機 E2E（RU 960x540、遊戲字級 5），確認框固定寬 360，取消鈕蓋在確認鈕上，
+-- 真點「捨棄」點到「繼續規劃」（交接 handoff-20261212-dialog-width.md）。同 rev：danger 框手把預設焦點在取消。
+local ctx = ...
+local ok, UI = ctx.check, ctx.UI
+print("情境 rev31：Dialog 框寬放得下按鈕（大字級放寬、consumer 寬是下限、夾畫面寬、上下疊）、danger 手把預設取消")
+
+local n = 0
+local function check(cond, label)
+    n = n + 1
+    ok(cond, label)
+end
+
+local K, F, press = Keyboard, UI.Focus, ctx.press
+local PAD, GAP = 12, 8
+local keepTM, keepCore, keepJoy = getTextManager, getCore, ctx.joy[1]
+ctx.joy[1] = nil
+
+-- 字高 fh、每位元組 px 寬；畫面 sw×sh
+local function env(fh, px, sw, sh)
+    getTextManager = function()
+        return { MeasureStringX = function(_, _, text) return string.len(text or "") * px end,
+            getFontHeight = function() return fh end }
+    end
+    getCore = function()
+        return { getScreenWidth = function() return sw end, getScreenHeight = function() return sh end }
+    end
+end
+local function body(d)
+    for _, c in ipairs(d.children) do
+        if c.lines then return c end
+    end
+end
+-- 兩顆鈕都在內距裡、不重疊（橫排：取消在確認左邊 GAP 以外；上下疊：取消在上）
+local function apart(d)
+    local c, x = d._confirm, d._cancel
+    local inside = c:getX() >= PAD and c:getX() + c.width <= d.width - PAD
+    if x == nil then return inside end
+    inside = inside and x:getX() >= PAD and x:getX() + x.width <= d.width - PAD
+    if x:getY() == c:getY() then
+        return inside and x:getX() + x.width + GAP <= c:getX()
+    end
+    return inside and x:getY() + x.height + GAP <= c:getY()
+end
+local function linesFit(d, px)
+    local b = body(d)
+    for i = 1, #b.lines do
+        if string.len(b.lines[i]) * px > b.width then return false end
+    end
+    return b.width == d.width - PAD * 2
+end
+local function show(o)
+    o.title = o.title or "T"
+    return UI.Dialog.show(o)
+end
+
+-- ---------- 旗標 ----------
+check(UI.API_REVISION >= 31 and UI.CAPABILITIES.dialogFit == true and UI.CAPABILITIES.dialog == true,
+    "API_REVISION 至少 31，Window.lua 載入後 dialogFit 與 dialog 一起翻 true")
+local saved = MinidoracatUI
+MinidoracatUI = nil
+dofile(ctx.MOD_LUA .. "V1.lua")
+local fresh = MinidoracatUI.v1
+local before = fresh.CAPABILITIES.dialogFit == false
+dofile(ctx.MOD_LUA .. "Widgets/Window.lua") -- Controls 沒載入（require 在 harness 找不到）
+check(before and fresh.CAPABILITIES.dialogFit == false and fresh.CAPABILITIES.dialog == false,
+    "V1 預設 dialogFit = false；Controls 缺席時跟 dialog 一起維持 false")
+MinidoracatUI = saved
+
+-- ---------- 字高 <= 16：外觀不變 ----------
+env(12, 10, 1920, 1080)
+local d = show{ text = "Plain words here", confirmText = "OK", cancelText = "Cancel" }
+check(d.width == 360 and d:getX() == math.floor((1920 - 360) / 2) and body(d).width == 336 and apart(d),
+    "字高 12、按鈕放得下：預設寬照舊 360、置中、內寬 336")
+UI.Dialog.close(d)
+d = show{ text = "Plain words here", confirmText = "OK", cancelText = "Cancel", width = 420 }
+check(d.width == 420, "consumer 給的寬放得下按鈕時照用（420）")
+UI.Dialog.close(d)
+
+-- ---------- 自由建造的實例：RU 字級 5 的短句（字高 38）----------
+-- 「Сбросить」「Планировать дальше」用 ASCII 長度代替；每位元組 20px（量級同實機西里爾大字）
+env(38, 20, 960, 540)
+d = show{ text = "Discard the unsaved plan rows", confirmText = "Planirovat dalshe", cancelText = "Sbrosit",
+    danger = true }
+check(d.width == math.floor(336 * 38 / 16) + 24 and apart(d) and linesFit(d, 20),
+    "字高 38：預設寬照字高放大（822）、兩顆鈕不重疊、內文照最後的寬換行")
+check(d:getX() >= 0 and d:getX() + d.width <= 960 and d._cancel:getY() == d._confirm:getY(),
+    "960x540 放得下：仍是橫排、框在畫面內")
+UI.Dialog.close(d)
+d = show{ text = "Discard the unsaved plan rows", confirmText = "Planirovat dalshe", cancelText = "Sbrosit",
+    width = 360 }
+local need = (17 * 20 + 20) + GAP + (7 * 20 + 20) + PAD * 2
+check(d.width == need and apart(d) and linesFit(d, 20),
+    "consumer 給 360 但按鈕列放不下：放寬到剛好放得下（修正前取消鈕蓋在確認鈕上）")
+UI.Dialog.close(d)
+d = show{ text = "Wide", confirmText = "OK", cancelText = "No", width = 5000 }
+check(d.width == 960 and d:getX() == 0, "consumer 給的寬比畫面寬：夾到畫面寬")
+UI.Dialog.close(d)
+
+-- ---------- 畫面寬也放不下：上下疊 ----------
+local longOk = string.rep("C", 40) -- 820px
+local longNo = string.rep("N", 30) -- 620px
+d = show{ text = "Stacked buttons case", confirmText = longOk, cancelText = longNo }
+local c, x = d._confirm, d._cancel
+check(d.width == 960 and c.width == 936 and x.width == 936 and c:getX() == PAD and x:getX() == PAD and apart(d),
+    "兩顆加起來比畫面寬：框寬＝畫面寬，兩顆都滿內寬、上下疊不重疊")
+check(x:getY() < c:getY() and c:getY() + c.height + PAD == d.height and linesFit(d, 20),
+    "上下疊：取消在上、確認在下，高度含兩列按鈕")
+c:prerender() -- 截字在 Button 的 prerender（refitTitle）
+check(c._fitTitle == longOk and c.tooltip == nil, "滿內寬放得下的標題不截字、不加提示")
+UI.Dialog.close(d)
+d = show{ text = "Single", confirmText = string.rep("W", 60) } -- 1220px，比畫面寬
+c = d._confirm
+c:prerender()
+check(d.width == 960 and c.width == 936 and d._cancel == nil and c._fitTitle ~= c.title and c.tooltip == c.title,
+    "只有一顆也比畫面寬：滿內寬、標題截字、全名進提示")
+UI.Dialog.close(d)
+
+-- 上下疊時游標在右下角開框：框整個在游標上方（按鈕區是兩列的高）
+ctx.setMouse(955, 535)
+d = show{ text = "Corner", confirmText = longOk, cancelText = longNo, modal = false, anchor = "mouse" }
+check(d:getY() >= 0 and d:getY() + d.height <= 535 and d:getX() == 0,
+    "上下疊＋anchor = mouse 在右下角：框夾回畫面、整個在游標上方（游標不在任何一顆鈕上）")
+UI.Dialog.close(d)
+
+-- 鍵盤：上下疊時 Tab 照閱讀順序先到取消
+d = show{ text = "Keys", confirmText = longOk, cancelText = longNo }
+press(d, K.KEY_TAB)
+check(F.focused() == d._cancel, "上下疊：Tab 先到上面的取消（閱讀順序同橫排）")
+UI.Dialog.close(d)
+
+-- ---------- danger 框的手把預設焦點 ----------
+env(12, 10, 1920, 1080)
+local results = {}
+local function record(v) results[#results + 1] = v end
+ctx.joy[1] = { focus = nil }
+d = show{ text = "Delete?", confirmText = "Delete", cancelText = "Keep", danger = true, onResult = record }
+check(F.focused() == d._cancel and F.isKeyboardFocused(d._cancel), "danger 框：手把預設焦點在「取消」")
+d:onJoypadDown(Joypad.AButton, ctx.joy[1])
+check(results[1] == false and not d.inUIManager, "danger 框直接按 A＝取消（連按兩下 A 不會確認）")
+d = show{ text = "Delete?", confirmText = "Delete", danger = true, onResult = record }
+check(F.focused() == d._confirm, "danger 但沒有取消鈕（單鈕提示）：焦點在唯一的確認鈕")
+UI.Dialog.close(d)
+d = show{ text = "Save?", confirmText = "Save", cancelText = "Later", onResult = record }
+check(F.focused() == d._confirm, "不是 danger：手把預設焦點照舊在「確認」")
+UI.Dialog.close(d)
+
+getTextManager, getCore = keepTM, keepCore
+ctx.joy[1] = keepJoy
+return n
