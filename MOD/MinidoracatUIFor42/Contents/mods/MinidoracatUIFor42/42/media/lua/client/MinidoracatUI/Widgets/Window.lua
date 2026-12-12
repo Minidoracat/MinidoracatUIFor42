@@ -146,6 +146,19 @@ function Window:setTitle(title)
     self.title = title or ""
 end
 
+-- 標題截到關閉鈕（不可關閉時到右留白）之前、接 "..."。標題、寬度、起點、字型或 closable 變了才重算
+-- （每幀只比五個值）：consumer 也可能直接改 win.title。
+local function fitTitle(win, x)
+    local title, width, font, closable = win.title, win.width, win.font, win.closable
+    if title ~= win._fitSrc or width ~= win._fitWidth or x ~= win._fitX or font ~= win._fitFont
+            or closable ~= win._fitClosable then
+        win._fitSrc, win._fitWidth, win._fitX, win._fitFont, win._fitClosable = title, width, x, font, closable
+        local right = closable and width - win._titleH or width - TITLE_PAD
+        win._fitTitle = UI.Text.fit(title, right - x, font)
+    end
+    return win._fitTitle
+end
+
 function Window:prerender()
     if self.isCollapsed then
         return
@@ -168,7 +181,7 @@ function Window:prerender()
             TITLE_ICON, textColor) then
         x = x + TITLE_ICON + 6
     end
-    self:drawText(self.title, x, math.floor((titleH - self._fontH) / 2),
+    self:drawText(fitTitle(self, x), x, math.floor((titleH - self._fontH) / 2),
         textColor.r, textColor.g, textColor.b, textColor.a or 1, self.font)
 end
 

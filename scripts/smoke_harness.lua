@@ -1368,6 +1368,46 @@ do
     fixedWin:onMouseDown(295, 5)
     fixedWin:onMouseUp(295, 5)
     check(fixedWin:getIsVisible() == true, "closable=false 時右上角不是關閉鈕")
+
+    -- 標題截字（VM 1213 交接：德文＋車名壓到關閉鈕）：可用寬＝寬 − 左留白 8 − 關閉鈕（標題列高 24），每位元組 10px
+    local function titleDrawn(w)
+        w.texts = {}
+        w:prerender()
+        return w.texts[#w.texts]
+    end
+    local longTitle = string.rep("W", 40)
+    local measures = 0
+    local keepTM = getTextManager
+    getTextManager = function()
+        return { MeasureStringX = function(_, _, text) measures = measures + 1; return string.len(text) * 10 end,
+            getFontHeight = function() return 12 end }
+    end
+    local tw = UI.Window.new{ x = 0, y = 0, width = 300, height = 100, title = longTitle, resizable = true }
+    local t = titleDrawn(tw)
+    check(t.text == string.rep("W", 23) .. "..." and t.x + string.len(t.text) * 10 <= 300 - 24
+        and tw.title == longTitle, "長標題截到關閉鈕之前、接 ...，title 保留全文")
+    measures = 0
+    titleDrawn(tw)
+    check(measures == 0, "標題與寬度沒變不重新量字")
+    tw:setWidth(200)
+    check(titleDrawn(tw).text == string.rep("W", 13) .. "...", "可縮放視窗拉窄時跟著截")
+    tw:setTitle("Fleet")
+    check(titleDrawn(tw).text == "Fleet", "短標題原樣畫")
+    tw.title = longTitle
+    check(titleDrawn(tw).text == string.rep("W", 13) .. "...", "直接改 win.title 也會重算")
+    tw.closable = false
+    check(titleDrawn(tw).text == string.rep("W", 15) .. "...", "不可關閉時截到右留白 8 之前")
+    local iw = UI.Window.new{ x = 0, y = 0, width = 300, height = 100, title = longTitle, icon = { name = "Base.Tex" } }
+    iw.drawTextureScaledAspect = function() end -- ISPanel stub 沒有這個方法：Texture 圖示畫成功
+    local it = titleDrawn(iw)
+    check(it.x == 8 + 16 + 6 and it.x + string.len(it.text) * 10 <= 300 - 24 and string.sub(it.text, -3) == "...",
+        "有標題圖示時從圖示右邊起算，照樣不碰關閉鈕")
+    getTextManager = keepTM
+    local d = UI.Dialog.show{ title = longTitle, text = "x", confirmText = "OK" }
+    local dt = titleDrawn(d)
+    check(string.sub(dt.text, -3) == "..." and dt.x + string.len(dt.text) * 10 <= d.width - d:titleBarHeight(),
+        "Dialog 的長標題同樣截到關閉鈕之前")
+    UI.Dialog.close(d)
 end
 
 -- ============================================================
@@ -2187,7 +2227,7 @@ end
 -- 條數守門（家族慣例，同 test_nbpanel）：整段情境被 `if false then` 包掉或誤刪時，
 -- 數字會變小但不會有任何東西紅。加測試把這個數字一起改大（改小要說得出刪了什麼）。
 -- rev 11 切片檔的斷言由各檔 return 的條數自己守，不算在這裡。
-local EXPECTED_ASSERTIONS = 443
+local EXPECTED_ASSERTIONS = 451
 print()
 if assertionCount - sliceAssertions ~= EXPECTED_ASSERTIONS then
     print("斷言條數不符：預期 " .. EXPECTED_ASSERTIONS .. "、實際 " .. (assertionCount - sliceAssertions)
