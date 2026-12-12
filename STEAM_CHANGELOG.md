@@ -1,12 +1,18 @@
-[h1]Minidoracat UI Library for B42 42.22.2-0.22.2[/h1]
-[i]2026-12-05[/i]
-
-[b]English summary[/b]
-[list]
-[*] Fixed: long side lists in mods using this library (like Build Anything with All sources) no longer slow the game down while the window is open; only the rows you can see are drawn now.
-[/list]
+[h1]Minidoracat UI Library for B42 42.22.2-0.23.0[/h1]
+[i]2026-12-12[/i]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]很長的側欄清單不再拖慢遊戲[/b]：使用這個函式庫的 MOD 裡，側欄清單有幾百項時（例如自由建造的分類清單選「全部來源」），開著視窗時每一幀都在畫捲到看不見的項目；現在只畫看得到的那幾項，項目再多也不會變慢。
+[*] [b]確認框的按鈕不再擠出框外[/b]：使用這個函式庫的 MOD 跳出確認框（例如自由建造的「捨棄」確認）時，在俄文、德文這類字比較長的語言，或字型大小調大時，按鈕以前會互相重疊或超出框外；現在框會自動放寬到按鈕放得下，畫面不夠寬時兩顆按鈕改成上下排。
+[*] 確認框的內容長到超出畫面時，多出來的文字改成「...」，按鈕一定看得到、按得到。
+[/list]
+
+[h3]🔄 變更[/h3]
+[list]
+[*] [b]用手把操作時，危險動作的確認框預設停在「取消」[/b]：例如捨棄、刪除這類確認，手把按 A 不會直接確認，要先移到確認鈕再按。鍵盤與滑鼠不變。
+[/list]
+
+[h3]✨ 新增[/h3]
+[list]
+[*] 側欄清單的一列可以顯示鎖頭，表示這項由伺服器設定鎖住、玩家不能改（小地圖設定視窗會用到）。
 [/list]
