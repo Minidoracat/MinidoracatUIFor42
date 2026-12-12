@@ -13,7 +13,7 @@
 -- Dialog 取代 ISModalDialog：全螢幕吃滑鼠的 guard＋置中 Window；結果回呼只呼叫一次。
 -- Enter／Esc 走原生 key 事件（setWantKeyEvents＋isKeyConsumed/onKeyRelease，同原版
 -- ISBuildWindow.lua:16-21,355；UIElement.java:2174-2217），不 monkeypatch。手把 A＝焦點下的按鈕
--- （預設「確認」）、B＝取消。
+-- （預設「確認」，danger 框預設「取消」）、B＝取消。
 --
 -- 載入順序：Dialog 依賴 Controls 的 Button／TextField 與共用斷行 TextWrap——本檔開頭自行 pcall
 -- require，不靠檔名排序。兩者任一缺席時 Window 照常提供，只有 CAPABILITIES.dialog 維持 false；
@@ -27,6 +27,10 @@
 -- rev 26：Dialog.show 的 opts.modal＝false 不鋪 guard（滑鼠照常給遊戲：攻擊、瞄準），Enter 只在焦點框
 -- 亮著時收；opts.anchor＝"mouse" 框的中心對準游標、夾在畫面內，夾到下緣時放到游標上方
 -- （CAPABILITIES.dialogModeless）。
+--
+-- rev 31：Dialog 框寬放得下按鈕列——沒給 width 時預設寬跟字高放大，consumer 的 width 只當下限，
+-- 最多畫面寬；畫面寬也放不下就上下疊（取消在上）。框比畫面高時內文截到放得下的行數、最後一行接
+-- "..."，按鈕留在畫面內。danger 框的手把預設焦點在「取消」（CAPABILITIES.dialogFit）。
 
 if not (MinidoracatUI and MinidoracatUI.v1) then
     pcall(require, "MinidoracatUI/V1")
@@ -625,7 +629,7 @@ function Dialog.show(opts)
             width = math.floor((DIALOG_WIDTH - DIALOG_PAD * 2) * fontH / BASE_FONT_H) + DIALOG_PAD * 2
         end
     end
-    width = math.min(math.max(width, rowW + DIALOG_PAD * 2), sw)
+    width = math.floor(math.min(math.max(width, rowW + DIALOG_PAD * 2), sw))
     local innerW = width - DIALOG_PAD * 2
     local stacked = rowW > innerW
     local buttonsH = buttonH
@@ -634,19 +638,30 @@ function Dialog.show(opts)
     end
     local lines = wrapText(opts.text, innerW, font)
 
-    local height = titleH + DIALOG_PAD + #lines * fontH + DIALOG_PAD + buttonsH + DIALOG_PAD
     local inputH = fontH + 10
-    if opts.input then
-        height = height + inputH + DIALOG_PAD
+    local fixedH = titleH + DIALOG_PAD * 3 + buttonsH + (opts.input and inputH + DIALOG_PAD or 0)
+    local maxLines = math.max(1, math.floor((sh - fixedH) / fontH))
+    if #lines > maxLines then
+        -- 框比畫面高：內文截到放得下的行數、最後一行接 "..."，按鈕才留在畫面內（不截的話按鈕掉到畫面外）
+        local last = UI.Text.fit(lines[maxLines], innerW - getTextManager():MeasureStringX(font, "..."), font)
+        if last == lines[maxLines] then
+            last = last .. "..."
+        end
+        for i = #lines, maxLines + 1, -1 do
+            lines[i] = nil
+        end
+        lines[maxLines] = last
     end
-    local x, y = math.floor((sw - width) / 2), math.floor((sh - height) / 2)
+    local height = fixedH + #lines * fontH
+    local x, y = math.floor((sw - width) / 2), math.max(0, math.floor((sh - height) / 2))
     if opts.anchor == "mouse" then
         -- 讀全域 getMouseX／Y（不快取成 local）。夾回畫面在這裡先算：每幀的 clampToScreen 只保證在畫面內，
         -- 夾到下緣時游標會落在按鈕列，consumer 連著開的第二個框被同一次雙擊按掉；這時放到游標上方
         local mx, my = math.floor(getMouseX()), math.floor(getMouseY())
         x = math.max(0, math.min(mx - math.floor(width / 2), sw - width))
         y = math.max(0, math.min(my - math.floor(height / 2), sh - height))
-        if my >= y + height - DIALOG_PAD - buttonsH then
+        -- 上方放不下整個框就不移：夾到 y = 0 時游標可能換到另一顆鈕上（上下疊時確認鈕滿寬）
+        if my >= y + height - DIALOG_PAD - buttonsH and my - height - ANCHOR_GAP >= 0 then
             y = math.max(0, math.min(my - height - ANCHOR_GAP, sh - height))
         end
     end
@@ -685,6 +700,14 @@ function Dialog.show(opts)
         y = y + inputH + DIALOG_PAD
     end
 
+    -- 先 addChild 再定位：沒有 parent 的元件，原版 setX／setY 會把座標當螢幕座標夾回畫面
+    -- （ISUIElement.lua:188-193,209-220 getKeepOnScreen）
+    dialog:addChild(confirm)
+    dialog._confirm = confirm
+    if cancel then
+        dialog:addChild(cancel)
+        dialog._cancel = cancel
+    end
     if stacked then
         -- 上下疊：取消在上、確認在下（閱讀順序同橫排：Tab 先到取消），每顆滿內寬，放不下的標題自動截字
         if cancel then
@@ -707,12 +730,6 @@ function Dialog.show(opts)
         end
     end
     confirm:setY(y)
-    dialog:addChild(confirm)
-    dialog._confirm = confirm
-    if cancel then
-        dialog:addChild(cancel)
-        dialog._cancel = cancel
-    end
 
     -- 置頂層級：guard 與視窗都是 alwaysOnTop，UIManager 依加入順序穩定排序（UIManager.java:544-556），
     -- 視窗後加所以在 guard 之上；setter 必須在實例化（addToUIManager）後呼叫

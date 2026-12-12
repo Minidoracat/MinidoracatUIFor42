@@ -123,6 +123,39 @@ check(d:getY() >= 0 and d:getY() + d.height <= 535 and d:getX() == 0,
     "上下疊＋anchor = mouse 在右下角：框夾回畫面、整個在游標上方（游標不在任何一顆鈕上）")
 UI.Dialog.close(d)
 
+-- 上下疊、游標在按鈕區但上方放不下整個框：不往上移（夾到 y = 0 時游標會換到確認鈕上）
+ctx.setMouse(480, 200)
+d = show{ text = "Corner", confirmText = longOk, cancelText = longNo, modal = false, anchor = "mouse" }
+check(d:getY() == 200 - math.floor(d.height / 2) and 200 - d.height - 10 < 0,
+    "上下疊＋anchor = mouse、游標上方放不下：框不移，留在對準游標的位置")
+UI.Dialog.close(d)
+
+-- 內文比畫面高：截行、最後一行接 "..."，按鈕留在畫面內。setter 換成原版語意（沒有 parent 就夾回
+-- 畫面，ISUIElement.lua:188-193,209-220）：按鈕先 addChild 再定位才不會被當成螢幕座標夾
+local keepSetX, keepSetY = ISPanel.setX, ISPanel.setY
+ISPanel.setX = function(self, v)
+    if not self.parent then v = math.max(0, math.min(v, getCore():getScreenWidth() - self.width)) end
+    self.x = v
+end
+ISPanel.setY = function(self, v)
+    if not self.parent then v = math.max(0, math.min(v, getCore():getScreenHeight() - self.height)) end
+    self.y = v
+end
+local tall = string.rep("line\n", 30) .. "end"
+for _, o in ipairs({
+    { label = "橫排", confirmText = "Planirovat dalshe", cancelText = "Sbrosit" },
+    { label = "上下疊", confirmText = longOk, cancelText = longNo },
+}) do
+    d = show{ text = tall, confirmText = o.confirmText, cancelText = o.cancelText }
+    local b = body(d)
+    c, x = d._confirm, d._cancel
+    check(d.height <= 540 and d:getY() >= 0 and b.lines[#b.lines] == "line..." and #b.lines * 38 == b.height
+        and c:getY() + c.height + PAD == d.height and apart(d),
+        o.label .. "：內文比畫面高時截行、最後一行接 ...，框在畫面內，按鈕在框底且不重疊（原版 setter 語意）")
+    UI.Dialog.close(d)
+end
+ISPanel.setX, ISPanel.setY = keepSetX, keepSetY
+
 -- 鍵盤：上下疊時 Tab 照閱讀順序先到取消
 d = show{ text = "Keys", confirmText = longOk, cancelText = longNo }
 press(d, K.KEY_TAB)
@@ -138,10 +171,13 @@ d = show{ text = "Delete?", confirmText = "Delete", cancelText = "Keep", danger 
 check(F.focused() == d._cancel and F.isKeyboardFocused(d._cancel), "danger 框：手把預設焦點在「取消」")
 d:onJoypadDown(Joypad.AButton, ctx.joy[1])
 check(results[1] == false and not d.inUIManager, "danger 框直接按 A＝取消（連按兩下 A 不會確認）")
+d = show{ text = "Delete?", confirmText = "Delete", cancelText = "Keep", danger = true, onResult = record }
+press(d, K.KEY_RETURN)
+check(results[2] == false and not d.inUIManager, "手把接手的 danger 框：鍵盤 Enter 按焦點下的取消")
 d = show{ text = "Delete?", confirmText = "Delete", danger = true, onResult = record }
 check(F.focused() == d._confirm, "danger 但沒有取消鈕（單鈕提示）：焦點在唯一的確認鈕")
 UI.Dialog.close(d)
-d = show{ text = "Save?", confirmText = "Save", cancelText = "Later", onResult = record }
+d = show{ text = "Save?", confirmText = "Save", cancelText = "Later" }
 check(F.focused() == d._confirm, "不是 danger：手把預設焦點照舊在「確認」")
 UI.Dialog.close(d)
 
