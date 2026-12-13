@@ -374,13 +374,12 @@ end
 
 -- ---------- player option: layout (Options -> MODS, the framework page shared with ToastHistory.lua) ----------
 -- The MODS tab is built only from pages that exist by then, so the page is registered at file load (get or
--- create: whichever framework file loads first creates it). Vanilla reads ModOptions.ini only when it builds
--- the options screen; the first read here loads it once more. A pick from the handle menu writes the ini at
--- once (PZAPI.ModOptions:save, the writer the options screen's Apply uses). Combobox index = LAYOUT_*.
+-- create: whichever framework file loads first creates it). MainOptions already loads all pages at game
+-- start (MainOptions.lua:2791); reloading here would discard other mods' unsaved changes.
+-- A pick from the handle menu saves immediately. Combobox index = LAYOUT_*.
 
 local layoutOption = nil
 local opacityOption = nil
-local layoutLoaded = false
 local applyLayout -- forward: picking a layout re-lays the dock out
 
 local function layoutValue()
@@ -397,15 +396,6 @@ end
 
 local function syncOpacity()
     idleAlpha = OPACITY[opacityIndex()]
-end
-
-local function readLayout()
-    if not layoutLoaded then
-        layoutLoaded = true
-        if layoutOption then pcall(PZAPI.ModOptions.load, PZAPI.ModOptions) end
-        syncOpacity()
-    end
-    return layoutValue()
 end
 
 local function createOptions()
@@ -428,7 +418,6 @@ local function createOptions()
     local previousApply = page.apply
     function page:apply()
         if previousApply then previousApply(self) end
-        layoutLoaded = true
         syncOpacity()
         if panel then applyLayout(panel, layoutValue()) end
     end
@@ -1191,7 +1180,8 @@ local function createPanel()
     p.alwaysOnTop = false
     p.theme = UI.Theme.create()
     p.collapsed = false -- first run: expanded
-    p.layout = readLayout()
+    syncOpacity()
+    p.layout = layoutValue()
     p._focusControls = {}
     p._focusList = { { kind = "group", controls = p._focusControls, captionSide = "none" } }
     if Focus then p:setWantKeyEvents(true) end -- key hooks only act during a hotkey session
@@ -1392,8 +1382,8 @@ function Dock.unregister(id)
         if panel then panel:removeChild(rec.button) end
         rec.button = nil
     end
-    evaluate() -- drops it from `shown` and `listed`, recounts the hidden ones
     if panel then
+        evaluate() -- before the first panel, isAvailable could cache defaults before vanilla loads options
         relayout(panel)
         if not hasAny() then hide(panel) end
     end
@@ -1421,7 +1411,6 @@ function Dock._resetForTests()
     dirty, nextPoll = true, 0
     mascotProbed, mascotSleep, mascotAwake, fontH = false, nil, nil, nil
     spiffoProbed, spiffoTex, spiffoScale = false, nil, 1
-    layoutLoaded = false
 end
 
 -- ---------- events ----------

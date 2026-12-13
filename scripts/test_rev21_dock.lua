@@ -115,8 +115,12 @@ function PZAPI.ModOptions:create(id, name)
     return page
 end
 function PZAPI.ModOptions:getOptions(id) return self.Dict[id] end
+local other = PZAPI.ModOptions:create("Other", "Other"):addComboBox("mode", "Mode")
+other:addItem("Off", true)
+other:addItem("On", false)
 function PZAPI.ModOptions:load()
     loads = loads + 1
+    other.selected = 1
     local page = self.Dict.MinidoracatUIFor42
     if iniLayout and page then page.dict.dockLayout.selected = iniLayout end
 end
@@ -195,13 +199,25 @@ check(page ~= nil and page.name == "UI_optionscreen_binding_MinidoracatUI" and c
     "選項 → MODS：框架頁多一個「工具列排版」下拉（直排／橫排／方格，預設直排）；載入時不讀 ini")
 
 -- ---------- 三種排版的尺寸與鏡射（右上預設位置：往左、往下長） ----------
+-- 另一個入口和鈴鐺一樣，第一次查詢時快取可用性。載入前取消別的入口不應讓它記住預設值。
+local first, available = spec("e1", 1), nil
+first.isAvailable = function()
+    if available == nil then available = other:getValue() == 2 end
+    return available
+end
+D.register(first)
+D.register(spec("temp", 10))
+D.unregister("temp")
 iniLayout = 2
-register(1, 9)
+PZAPI.ModOptions:load() -- 原版 MainOptions
+other:setValue(2)
+register(2, 9)
 handlers.OnGameStart()
 local p = panel()
 local h = handleOf(p)
+check(other:getValue() == 2 and D.isDocked("e1"), "開局保留其他 MOD 未存的選項，取消登記不讓入口提早快取預設值")
 check(loads == 1 and p.layout == 2 and p.width == 444 and p.height == 48,
-    "ini 存了橫排：建立 Dock 時讀一次 ini，開局就是橫排（9 個入口 444×48）")
+    "原版已載入橫排：建立 Dock 不重讀 ini，開局就是橫排（9 個入口 444×48）")
 check(at(h) == "1822,124" and h.x == 400 and button(p, "e1").x == 356 and button(p, "e9").x == 4,
     "右上的橫排：把手在右端、停在預設位置（moodle 欄內側），入口往左長，第一個緊鄰把手")
 setLayout(page, 3)
@@ -255,6 +271,7 @@ setLayout(page, 1)
 -- 重開：照 home 讀回、重新判斷方向（玩家存的排版是直排）
 iniLayout = 1
 D._resetForTests()
+PZAPI.ModOptions:load()
 register(1, 9)
 handlers.OnGameStart()
 p = panel()
@@ -398,6 +415,7 @@ check(grew == 0, "方格、提示框顯示中：面板 prerender＋render 50 幀
 D._resetForTests()
 for k in pairs(store) do store[k] = nil end
 iniLayout = 1
+PZAPI.ModOptions:load()
 register(1, 1)
 handlers.OnGameStart()
 p = panel()

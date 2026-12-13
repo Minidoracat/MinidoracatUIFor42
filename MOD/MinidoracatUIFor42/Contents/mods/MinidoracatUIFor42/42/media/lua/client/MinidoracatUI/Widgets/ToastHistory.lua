@@ -57,11 +57,10 @@ local win = nil      -- 紀錄視窗（第一次打開時才建）
 local current = nil  -- 開著的移動模式
 
 -- ---------- 玩家選項：Dock 入口顯示（選項 → MODS，預設勾選；寫法同 DevProfiler Launcher.lua） ----------
--- 頁面要在檔案載入時登記（MODS 分頁只在當下已有資料時建立）；ini 原版只在選項畫面建立時讀回，
--- 這裡第一次用到時自己補讀一次。沒有值或讀不到一律當顯示。同一個 ID 之後可以放框架的其他選項。
+-- 檔案載入時登記，原版建立 MainOptions 時就會讀回。重讀 ini 會覆蓋其他 MOD 還沒存的值。
 
 local modOptions = nil
-local showEntry, optionsLoaded = true, false
+local showEntry = nil -- nil 尚未讀取，false 是玩家關閉入口
 
 local function createOptions()
     local M = PZAPI.ModOptions
@@ -84,12 +83,7 @@ end
 
 -- Dock 的 isAvailable 走這裡：讀過之後只回快取布林，不配置
 local function syncShowEntry()
-    if optionsLoaded then return showEntry end
-    optionsLoaded = true
-    if modOptions then
-        pcall(PZAPI.ModOptions.load, PZAPI.ModOptions)
-        readShowEntry()
-    end
+    if showEntry == nil then readShowEntry() end
     return showEntry
 end
 
@@ -99,7 +93,6 @@ if modOptions then
     local previousApply = modOptions.apply
     function modOptions:apply()
         if previousApply then previousApply(self) end
-        optionsLoaded = true
         readShowEntry()
         if UI.Dock and UI.Dock.refresh then UI.Dock.refresh() end
     end
@@ -604,7 +597,7 @@ end
 -- 只給測試用：丟掉視窗與移動模式的參照、重讀選項；取目前的視窗與移動模式
 function History._resetForTests()
     win, current = nil, nil
-    optionsLoaded, showEntry = false, true
+    showEntry = nil
 end
 function History._windowForTests() return win end
 function History._placerForTests() return current end

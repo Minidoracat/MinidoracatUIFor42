@@ -183,7 +183,6 @@ UI.Dock = {
     refresh = function() refreshes = refreshes + 1 end,
 }
 UI.CAPABILITIES.dock = true
-local loads = 0
 PZAPI = { ModOptions = { Dict = {} } }
 function PZAPI.ModOptions:getOptions(id) return self.Dict[id] end
 function PZAPI.ModOptions:create(id, name)
@@ -198,7 +197,11 @@ function PZAPI.ModOptions:create(id, name)
     self.Dict[id] = page
     return page
 end
-function PZAPI.ModOptions:load() loads = loads + 1 end
+local other = PZAPI.ModOptions:create("Other", "Other"):addTickBox("dots", "Dots", true)
+function PZAPI.ModOptions:load()
+    self.Dict.MinidoracatUIFor42:getOption("ToastHistoryEntry").value = false
+    other.value = false
+end
 local shift = false
 isShiftKeyDown = function() return shift end
 UI.CAPABILITIES.toastHistory = false
@@ -213,12 +216,16 @@ check(UI.CAPABILITIES.toastHistory == true and H ~= nil and page.name == "UI_opt
 check(captured ~= nil and captured.id == "toasthistory" and captured.order == 100 and captured.iconKey == "bell"
     and captured.getBadge == nil and captured.getState == nil and captured.label() == "[IGUI_MinidoracatUI_History_Title]",
     "Dock 入口：order 100、鈴鐺圖示、沒有徽章與狀態（不顯示未讀數字或紅點）")
-local avail1 = captured.isAvailable()
-local avail2 = captured.isAvailable()
-check(avail1 == true and avail2 == true and loads == 1, "入口顯示：第一次用到才讀一次選項檔，之後回快取")
+PZAPI.ModOptions:load() -- 原版 MainOptions
+other.value = true
+check(captured.isAvailable() == false and other:getValue(), "原版載入關閉鈴鐺：入口隱藏，保留其他 MOD 未存的選項")
+opt.value = true
+check(captured.isAvailable() == false, "套用前沿用快取的關閉狀態")
+page:apply()
+check(captured.isAvailable() == true and refreshes == 1, "開啟並套用：入口顯示、Dock 重新整理")
 opt.value = false
 page:apply()
-check(captured.isAvailable() == false and refreshes == 1, "選項關掉並套用：入口隱藏、Dock 重新整理")
+check(captured.isAvailable() == false and refreshes == 2 and other:getValue(), "關掉並套用：入口隱藏、不重讀其他選項")
 opt.value = true
 page:apply()
 
