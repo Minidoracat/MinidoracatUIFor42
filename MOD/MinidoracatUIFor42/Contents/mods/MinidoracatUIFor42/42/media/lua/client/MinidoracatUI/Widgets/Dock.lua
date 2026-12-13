@@ -95,7 +95,8 @@ local OPTIONS_ID = "MinidoracatUIFor42" -- the framework's Options -> MODS page 
 local OPTION_LAYOUT = "dockLayout"
 local OPTION_OPACITY = "dockOpacity"
 local OPACITY = { 1, 0.75, 0.5, 0.25 } -- ModOptions combobox index -> idle opacity
-local PREFS_FILE = "MinidoracatUI/Dock.ini" -- under Zomboid/Lua: one "hidden=<id>" line per entry the player hid
+local filesOK, Files = pcall(require, "MinidoracatUI/IniFiles")
+local PREFS_FILE = "MinidoracatUI/Dock.ini" -- UI private storage: one "hidden=<id>" per hidden entry
 local PREFS_HEADER = "# MinidoracatUI toolbar: entries the player hid. Written by the UI library."
 
 local records = {} -- id -> { spec, button, tex, badgeN, badgeText, badgeW }
@@ -107,7 +108,7 @@ local hiddenCount = 0 -- available entries the player hid
 local listRev = 0 -- changes whenever `listed` or a hidden flag changes
 local idleAlpha = 1 -- the player's idle opacity
 local alpha = 1 -- what this frame draws with: idleAlpha, or 1 while the dock is in use
-local prefsIO = nil -- Dock.ini reader or writer in use (closed even when a read or write throws)
+local prefsSnapshot -- nil on read failure: changes stay in memory for this session
 local panel = nil
 local dirty = true
 local nextPoll = 0
@@ -201,13 +202,12 @@ end
 -- ---------- entries the player hid (Dock.ini; the framework is the only writer, whole file each time) ----------
 -- Ids of mods that are not loaded right now stay in the file. An id with a line break cannot be stored.
 
-local function readPrefs()
-    prefsIO = getFileReader(PREFS_FILE, false)
-    if not prefsIO then return end
-    while true do
-        local line = prefsIO:readLine()
-        if line == nil then break end
-        local id = string.match(line, "^hidden=(.-)\r?$")
+local function loadHidden()
+    hiddenLoaded = true
+    prefsSnapshot = filesOK and type(Files) == "table" and Files.read(PREFS_FILE) or nil
+    if not prefsSnapshot then return end
+    for i = 1, #prefsSnapshot do
+        local id = string.match(prefsSnapshot[i], "^hidden=(.-)\r?$")
         if id and id ~= "" and hidden[id] == nil then
             hidden[id] = true
             hiddenOrder[#hiddenOrder + 1] = id
@@ -216,24 +216,14 @@ local function readPrefs()
 end
 
 local function writePrefs()
-    prefsIO = getFileWriter(PREFS_FILE, true, false)
-    if not prefsIO then return end
-    prefsIO:write(PREFS_HEADER .. "\r\n")
+    if not prefsSnapshot then return end
+    local lines = { PREFS_HEADER }
     for i = 1, #hiddenOrder do
         local id = hiddenOrder[i]
-        if hidden[id] and not string.find(id, "[\r\n]") then prefsIO:write("hidden=" .. id .. "\r\n") end
+        if hidden[id] and not string.find(id, "[\r\n]") then lines[#lines + 1] = "hidden=" .. id end
     end
-end
-
-local function closePrefs()
-    if prefsIO then pcall(prefsIO.close, prefsIO) end
-    prefsIO = nil
-end
-
-local function loadHidden()
-    hiddenLoaded = true
-    pcall(readPrefs)
-    closePrefs()
+    local written, prefix = Files.replace(PREFS_FILE, lines, prefsSnapshot)
+    if written then prefsSnapshot = lines elseif prefix then prefsSnapshot = prefix end
 end
 
 -- false keeps the id's place in hiddenOrder; the next poll re-evaluates and lays out
@@ -244,8 +234,7 @@ local function setHidden(id, value)
     hidden[id] = value
     listRev = listRev + 1
     dirty = true
-    pcall(writePrefs)
-    closePrefs()
+    writePrefs()
 end
 
 local function showAll()
@@ -260,8 +249,7 @@ local function showAll()
     if not changed then return end
     listRev = listRev + 1
     dirty = true
-    pcall(writePrefs)
-    closePrefs()
+    writePrefs()
 end
 
 -- rebuild `listed` (available) and `shown` (available, not hidden by the player) in place;
@@ -1417,6 +1405,7 @@ function Dock._resetForTests()
     if Settings then Settings._resetForTests() end
     records, sorted, shown, listed, panel = {}, {}, {}, {}, nil
     hidden, hiddenOrder, hiddenLoaded, hiddenCount, listRev = {}, {}, false, 0, 0
+    prefsSnapshot = nil
     idleAlpha, alpha = 1, 1
     dirty, nextPoll = true, 0
     mascotProbed, mascotSleep, mascotAwake, fontH = false, nil, nil, nil

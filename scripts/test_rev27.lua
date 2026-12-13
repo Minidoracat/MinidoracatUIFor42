@@ -162,6 +162,8 @@ end
 -- 記憶體檔案系統（同 rev24）：寫入一開就截斷、close 時落盤；讀取照 readLine
 local disk, writes, readerThrows = {}, 0, false
 local PREFS = "MinidoracatUI/Dock.ini"
+local keepExists, keepStorage = cacheFileExists, getModStorage
+cacheFileExists = function(name) return disk[name] ~= nil end
 getFileWriter = function(name)
     local buf = {}
     return {
@@ -177,11 +179,11 @@ getFileReader = function(name)
     local s = disk[name]
     if s == nil then return nil end
     local lines, i = {}, 0
-    for line in string.gmatch(s, "([^\n]*)\n?") do lines[#lines + 1] = line end
+    for line in string.gmatch(s, "([^\r\n]*)\r?\n") do lines[#lines + 1] = line end
     return {
         readLine = function()
             i = i + 1
-            return lines[i] -- 行尾的 \r 留著：Dock 自己去掉
+            return lines[i]
         end,
         close = function() end,
     }
@@ -480,6 +482,7 @@ win._boxes[1]:forceClick()
 check(string.find(disk[PREFS], "hidden=ghost\r\n", 1, true) ~= nil and string.find(disk[PREFS], "hidden=e1\r\n", 1, true) ~= nil
     and string.find(disk[PREFS], "hidden=e3\r\n", 1, true) ~= nil,
     "再藏一個：檔裡留著這次沒載入的 MOD 的 id（它回來時仍然是藏起的）")
+local before = disk[PREFS]
 readerThrows = true
 D._resetForTests()
 register(1, 3)
@@ -488,6 +491,63 @@ p = panel()
 readerThrows = false
 check(p:getIsVisible() and button(p, "e1") ~= nil and button(p, "e3") ~= nil and p.height == 48 + 3 * 44,
     "讀 Dock.ini 出錯：不拋錯，當成沒有入口被藏起")
+h = handleOf(p)
+h:onRightMouseDown(1, 1)
+h:onRightMouseUp(1, 1)
+pick(menus[#menus], 5)
+S._windowForTests()._boxes[2]:forceClick()
+check(disk[PREFS] == before, "讀取失敗時仍可操作，但不覆蓋原偏好")
+local private = "ui/" .. PREFS
+getModStorage = function()
+    return {
+        exists = function(_, name) return name == PREFS end,
+        reader = function() return getFileReader(disk[private] and private or PREFS) end,
+        writer = function() return getFileWriter(private) end,
+    }
+end
+D._resetForTests()
+register(1, 3)
+handlers.OnGameStart()
+p = panel()
+h = handleOf(p)
+h:onRightMouseDown(1, 1)
+h:onRightMouseUp(1, 1)
+pick(menus[#menus], 5)
+S._windowForTests()._boxes[2]:forceClick()
+check(disk[PREFS] == before and disk[private]:find("hidden=ghost", 1, true) and disk[private]:find("hidden=e2", 1, true),
+    "RC4 工具列從舊根載入，寫新根時保留未載入的入口")
+D._resetForTests()
+register(1, 3)
+handlers.OnGameStart()
+check(button(panel(), "e2") == nil, "重開優先讀 UI 私檔而不是舊根")
+disk[private], disk[PREFS] = nil, nil
+local dropping = true
+getModStorage = function()
+    return {
+        exists = function() return disk[private] ~= nil end,
+        reader = function() return getFileReader(private) end,
+        writer = function()
+            local w = getFileWriter(private)
+            if dropping then w.write = function() end end
+            return w
+        end,
+    }
+end
+D._resetForTests()
+register(1, 3)
+handlers.OnGameStart()
+h = handleOf(panel())
+h:onRightMouseDown(1, 1)
+h:onRightMouseUp(1, 1)
+pick(menus[#menus], 5)
+win = S._windowForTests()
+win._boxes[1]:forceClick()
+check(disk[private] == "", "Dock 首次寫入被丟，只留下空檔")
+dropping = false
+win._boxes[2]:forceClick()
+check(disk[private]:find("hidden=e1", 1, true) and disk[private]:find("hidden=e2", 1, true),
+    "Dock 同場再次修改能存回兩次偏好")
+getModStorage = keepStorage
 
 -- ---------- 入口多到超出螢幕：直排、橫排自動換行 ----------
 disk[PREFS] = nil
@@ -547,6 +607,7 @@ ISLayoutManager, ISToolTip, PZAPI, ISContextMenu = keep.ISLayoutManager, keep.IS
 ISPanel.getAbsoluteX, ISPanel.getAbsoluteY = keep.absX, keep.absY
 ISPanel.drawTextureScaled, getTexture = keep.drawTextureScaled, keep.getTexture
 getFileReader, getFileWriter = keep.getFileReader, keep.getFileWriter
+cacheFileExists = keepExists
 package.preload[SETTINGS_MOD], package.loaded[SETTINGS_MOD] = keep.preload, keep.loaded
 K.KEY_PERIOD = keep.KEY_PERIOD
 ctx.setMouse(0, 0)

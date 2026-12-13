@@ -280,8 +280,9 @@ local ok = UI ~= nil and UI.API_MAJOR == 1 and UI.API_REVISION >= 1
 | `Widgets/NavList.lua` | rev 17 | `UI.NavList` 分組側欄導覽（§3.19）；只需要原生 `ISPanel`，不 require Focus（實作 `onFocusKey`／`focusRect`／`focusLabel` 接點），`CAPABILITIES.navList`；同檔 rev 28 `navListTip`、rev 30 `navListChoice` |
 | `Widgets/Preview.lua` | rev 17 | `UI.Preview` 效果預覽框（§3.21）；只需要原生 `ISPanel`，`CAPABILITIES.preview` |
 | `Widgets/TileGrid.lua` | rev 22 | `UI.TileGrid` 方格清單（§3.22）；繼承 `UI.VirtualList`（自行 pcall require，缺席即 return），不 require Focus（實作 `onFocusKey`／`focusRect`／`focusLabel` 接點），`CAPABILITIES.tileGrid` |
-| `ModOptionsBackup.lua` | rev 23 | `UI.ModOptionsBackup` 設定備份與逐筆補回（§3.23）；不 require 任何 widget，只用原版 `getFileReader`／`getFileWriter`、`Events.EveryOneMinute`，不改原版函式，`CAPABILITIES.modOptionsBackup` |
-| `WhatsNew.lua` | rev 24 | `UI.WhatsNew` 更新概要通知（§3.24）；自行 pcall require Toast（缺席即 return），只用原版 `getFileReader`／`getFileWriter`、`getActivatedMods`／`getModInfoByID`、`getTextOrNull` 與 `Events.OnGameStart`／`OnTick`，`CAPABILITIES.whatsNew` |
+| `IniFiles.lua` | 內部 | 分開原版設定主檔與框架私檔，對照寫入前後的內容（§3.23）。不掛 facade |
+| `ModOptionsBackup.lua` | rev 23 | `UI.ModOptionsBackup` 設定備份與逐筆補回（§3.23）；不依賴 widget，透過 `IniFiles` 與 `Events.EveryOneMinute` 跟上變更，不改原版函式，`CAPABILITIES.modOptionsBackup` |
+| `WhatsNew.lua` | rev 24 | `UI.WhatsNew` 更新概要通知（§3.24）；需要 Toast 和 `IniFiles`，使用 `getActivatedMods`／`getModInfoByID`、`getTextOrNull` 與 `Events.OnGameStart`／`OnTick`，`CAPABILITIES.whatsNew` |
 
 載入順序防雷：v0.1 核心單檔（無內部順序問題）；v0.2 起的 Widget 檔開頭自行檢查
 `MinidoracatUI.v1` 存在、缺席時不掛能力——不重演 NeatUI「scrollview 用
@@ -825,7 +826,7 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
 
 **玩家設定（rev 27，`CAPABILITIES.dockPrefs`；使用者 2026-11-12 核准設計稿四項）**：
 - **閒置時不透明度**：`ModOptions` 下拉 `dockOpacity`，1＝100%（預設）、2＝75%、3＝50%、4＝25%，不認得的值當 100%。面板每幀在 `prerender` 算出這一幀的值，子元件（入口、把手）接著用同一個：游標在面板上、拖曳中、把手選單開著、快捷鍵或手把工作階段中是 1，其餘是玩家選的值；沒有淡入淡出。跟著變淡的是面板底與框、入口的圖示、選取底與細條、`"on"` 框、把手的圖；**徽章、紅點、`"warn"` 框與「!」不變淡**（它們是唯一要玩家注意的東西；量測：深色主題閒置 50% 在雪地上，白色圖示對面板只剩 1.8:1）。切換有三條路：選項頁的下拉、把手選單的子選單（原版聊天框自己的不透明度也是這樣列，`ISChat.lua:274-300`；`menu:getNew(menu)`＋`menu:addSubMenu`，目前的打勾，選了立刻 `PZAPI.ModOptions:save()`）、設定視窗的下拉。
-- **入口顯示**：框架自己記玩家藏起哪些入口，檔案 `Zomboid/Lua/MinidoracatUI/Dock.ini`（一行註解，之後一行一個 `hidden=<id>`；只有框架寫，每次整份重寫）。第一次評估可見集合時讀一次；沒載入的 MOD 的 id 留在檔案裡（那個 MOD 裝回來時仍是藏起的），含換行的 id 不寫。可見集合＝已登記、`isAvailable` 為真、玩家沒藏起；`isDocked` 不看這份清單。所有存檔與伺服器共用一份（和排版一樣跟著玩家，不跟著存檔）。
+- **入口顯示**：框架私檔 `MinidoracatUI/Dock.ini`（位置見 §3.23），一行註解，之後一行一個 `hidden=<id>`。第一次評估可見集合時讀一次；讀取失敗仍可操作，但這一場不寫回。沒載入的 MOD 的 id 留在檔案裡（那個 MOD 裝回來時仍是藏起的），含換行的 id 不寫。可見集合＝已登記、`isAvailable` 為真、玩家沒藏起；`isDocked` 不看這份清單。所有存檔與伺服器共用一份（和排版一樣跟著玩家，不跟著存檔）。
 - **設定視窗**（`Widgets/DockSettings.lua`，內部模組；標題「工具列設定」）：排版下拉、不透明度下拉（標籤和下拉放不下同一行的語言，標籤改放上面）、「顯示的入口（看得到的數量／可用的數量）」清單（每個可用入口一列：22px 圖示＋名稱＋開關，超過 10 列在 `UI.ScrollPanel` 裡捲動；改了立刻生效、視窗不關）、「全部顯示」（沒有入口被藏起時停用）、「恢復預設位置」、一行說明（MOD 自己關掉的入口不在清單裡，要到「選項 → MODS」該 MOD 的頁面打開）。視窗開在工具列靠畫面中間那側、夾在螢幕內；入口增減或別處改了設定（選單、選項頁）時，開著的視窗下一幀跟著更新。打開的路：把手選單的「工具列設定...」，或快捷鍵／手把工作階段中在把手上啟動（下方「鍵盤」）。模組缺席時選單沒有這一項、把手不是焦點目標，其餘照常。
 - 不做（同一份設計稿裁定）：每個入口各自的不透明度、拖曳重排、整條關掉的總開關、入口上按右鍵直接藏（入口的右鍵是 consumer 的 `onRightClick`）、用鍵盤移動工具列。
 
@@ -986,7 +987,13 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
 
 ### 3.23 ModOptionsBackup 設定備份與逐筆補回（API rev 23）
 
-`ModOptionsBackup.lua`，`UI.ModOptionsBackup`（`CAPABILITIES.modOptionsBackup`）。所有 MOD 的 `PZAPI.ModOptions` 設定都在同一個 `Zomboid/Lua/ModOptions.ini`，原版有兩種情況會讓它整個或部分失效：主選單沒有任何 MOD 建選項時按選項的套用，`MainOptions:create` 不 load（`MainOptions.lua:409-411`）卻照樣 save（`:3766`），`getFileWriter` 一開就截斷，整個檔案變成 0 byte；save 寫回未載入 MOD 的行時不補換行（`ModOptions.lua:286-288`），那些行黏成一行，下次只有第一筆被認得、值也讀不對。多人玩家主選單常常沒啟用 MOD，進服後所有 MOD 設定回到預設（2026-10-23 MiniMap 玩家回報）。框架**不改原版函式**（鐵則「禁止 monkeypatch vanilla」），改由 consumer 建好選項後呼叫 `protect`，各自補回自己的設定。首個 consumer：MiniMap（2026-10-23 使用者選「框架提供 util 函式，各 MOD 呼叫一行」）。
+`ModOptionsBackup.lua`，`UI.ModOptionsBackup`（`CAPABILITIES.modOptionsBackup`）。主選單沒有任何 MOD 建選項時，原版不載入設定，按套用卻會清空整個檔案。原版存回未載入 MOD 的設定時也不補換行（`ModOptions.lua:286-288`），多筆會黏成一行。框架**不改原版函式**，由 consumer 建好選項後、第一次 `load` 前呼叫 `protect`，各自補回自己的設定。
+
+**檔案位置**（`Zomboid` 指該客戶端的快取目錄）：
+
+- 原版共用主檔始終是 `Zomboid/Lua/ModOptions.ini`。42.23 RC4 透過 `GameFile.MOD_OPTIONS` 讀寫，不能拿 MOD 私有目錄中的同名檔來還原或驗證。
+- 框架私檔：42.22.2 相對 `Zomboid/Lua/`；42.23 RC4 相對 `Zomboid/mod_storage/minidoracatuifor42/`，由框架本身呼叫 `getModStorage()`。逐檔讀取現 ID、可用的舊 ID、再到 `Lua/`，第一個存在的檔案優先（含空檔），不合併。只讀不搬；有變更時把完整內容寫到現 ID。例：`Zomboid/mod_storage/minidoracatuifor42/MinidoracatUI/Dock.ini`。
+- 寫入前再比對快照，讀不到或內容已變就停寫。用主檔刷新備份前也要核對來源。寫後逐行讀回；若確認內容不符且原檔存在，嘗試寫回舊內容並再次讀回。第一次建備份若只留下完整的前幾行或空檔，確認內容後下一輪重試；遇到其他不明內容則停寫。這不是原子替換：引擎可能把讀取錯誤回報成空檔或部分內容，兩次讀到相同的截斷結果仍無法辨別。
 
 | 面 | API | 說明 |
 |---|---|---|
@@ -994,13 +1001,13 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
 
 **行為契約**
 - **時機**：建好選項、在原版 load 之前呼叫，補回的值才會被那次 load 套上。檔案載入時就自己 `load()` 的 consumer（VehicleManager、PackThrow）寫在自己的 load 前面；第一次讀值才 load 的（NoticeBoard）寫在註冊完；其餘在檔案載入時或 `OnGameBoot` 都可以——兩者都早於 `OnMainMenuEnter` 裡 `MainOptions:create` 的 load，多人進服的 `ResetLua` 也是先載入檔案、跑 `OnGameBoot`，再 `OnMainMenuEnter`（`Core.java:3962-3963`）。檔案載入時呼叫不必等框架：`require=` 的依賴在 MOD 清單裡一定排在前面（`ZomboidFileSystem.loadModAndRequired`），`LuaManager.LoadDirBase` 照這份清單一個 MOD 一個 MOD 載入。選項分在幾個檔或之後才加（MiniMap 的地圖包、區域選項在 `OnGameBoot` 才加；Safehouse 另一個檔再加一個）就在全部加完後呼叫，或加完後再呼叫一次。
-- **補回**：讀 `ModOptions.ini`。某個會存的選項（有 `getValue`，同原版 save 的條件）在檔案裡沒有自己的一行，而備份裡有同型別的一行，就把備份那行接到檔尾。「自己的一行」＝以 `|` 切開（同 `luautils.split`，空欄不算）第 2、3 欄是本 MOD 與這個選項、而且不超過 4 欄：黏行的第一筆超過 4 欄，原版讀不到正確的值。型別不看——舊 combobox 行算「有」，留給 consumer 自己的 `.selected` 遷移。檔案裡有的一律以檔案為準。整檔寫回（原本的行原樣在前），寫完讀回比對，不符就寫回原內容、回 0。
-- **備份**：`Zomboid/Lua/MinidoracatUI/ModOptions_<modID>.ini`（MOD ID 的非英數字元換成 `_`）。依 `options.data` 順序：檔案裡本 MOD 的行（同一選項以最後一行為準，同原版 load），檔案裡沒有的選項留上一份備份的行；改了型別的舊行丟掉（不會補回）；還沒註冊的選項（之後才加，或已刪除）的行留在檔尾，等它註冊再補。內容沒變不寫，沒有任何一行時不建檔。
+- **補回**：只補主檔缺少、備份裡有同型別有效值的選項（有 `getValue`）。主檔以 `|` 切開，空欄不算，第 2、3 欄是本 MOD 與選項且不超過 4 欄即算「有」；舊 combobox 行留給 consumer 自己的 `.selected` 遷移。原行在前，補回的行接在檔尾。寫入不符且已確認回復時回 0，無法確認時回 nil。
+- **備份**：框架私檔 `MinidoracatUI/ModOptions_<modID>.ini`（`options.modOptionsID` 的非英數字元換成 `_`，不是拿它當儲存根）。依 `options.data` 順序收主檔有效行，同一選項取最後一筆；沒有的選項留上一份備份的行。改了型別的舊行不補；還沒註冊的行留在檔尾，等註冊再補。內容沒變不寫，沒有任何一行時不建檔。
 - **跟上這一場的改動**：遊戲中 `Events.EveryOneMinute` 讀一次 `ModOptions.ini`，兩次讀檔至少隔 `MIN_INTERVAL_MS`（60 秒）真實時間：遊戲 1 分鐘只有真實幾秒（原版預設一天 1.5 小時＝3.75 秒、一天 1 小時＝2.5 秒），只靠事件會每幾秒就處理一次（rev 23 首版用 2 秒節流擋不住，2026-10-25 以 138 個 MOD 的實際組合實測，客戶端每 2.5 秒卡 22–29 ms）。內容和上次每個備份都跟上時一樣就到此為止；有變時整份只切一次行，再把各 MOD 自己的行分給它，照上一條更新每個 protect 過的備份。備份寫入失敗時，下一次即使檔案沒變也重做；`protect` 之後的下一次一定重做。檔案讀不到時不動備份。只讀存檔過的值，不讀記憶體（後註冊、還沒 load 的選項在記憶體裡是預設值）；所以這一場改的設定最晚約 1 分鐘後才進備份。
 - **零 log**：回傳值給 consumer 自己決定記不記。
-- **與 Fixes 的 `MDFX_ModOptionsPersist` 並存**：那支包原版 load／save、整個 MOD 不見才從自己的全檔備份補；兩邊都只補檔案裡沒有的，誰先補另一邊就看到「有」，不會重複。
+- **與 Fixes 的 `MDFX_ModOptionsPersist` 並存**：只在已啟用時載入該補丁。UI 有待補項且補丁提供預處理時，先讓它拆黏行、補整個消失的 MOD，成功才重讀主檔補剩下的項目。失敗時不補，也不在每分鐘更新時覆蓋該備份，直到再次成功 `protect`。舊補丁沒有預處理，維持各自補回；要保證上述順序需同步更新兩者。
 
-**不做的事**：不防止清空（那要改原版 save，見 Fixes）；不補別的 MOD 的設定；不讀寫 consumer 記憶體裡的值；不提供手動還原或匯出入口。玩家刪掉 `ModOptions.ini` 想重設時，有備份的選項會被補回——要連 `Zomboid/Lua/MinidoracatUI/` 的備份一起刪。
+**手動重設**：先退出遊戲並另存主檔、框架和 Fixes 的新舊備份。只重設某個 MOD 時，移出該選項 ID 的備份，僅移除主檔和 `ModOptions_MDFX_backup.ini` 裡該 MOD 的行；Fixes 新根是 `Zomboid/mod_storage/minidoracatfixesfor42/`。新舊位置都要核對，單刪新檔會讓舊值重現。重開後在遊戲選項核實，不要清空整個目錄。框架不提供手動還原入口、不改 consumer 記憶體裡的值，也不接管原版 save。
 
 ### 3.24 WhatsNew 更新概要通知（API rev 24）
 
@@ -1013,11 +1020,11 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
 **行為契約**
 - **登記時機與寫法**：consumer 在檔案載入時呼叫（早於 `OnGameStart`；之後才登記的下一場才算）。發布列車 `release_train.py ready` 以 regex 讀這段，四欄一律寫字面字串、寫在同一個 `register({ … })` 裡（樣板見 §2）。發版寫了新概要才把 `since` 改成本版；沒改就不跳。
 - **框架自己**：登記寫在 `WhatsNew.lua` 檔尾（名稱鍵 `UI_optionscreen_binding_MinidoracatUI`、內文鍵 `IGUI_MinidoracatUI_WhatsNew_Note`），寫法同上一條。框架發版要跳就改 `since` 與每個語言的內文；不跳就留著舊的 `since`，`ready` 加 `--no-whatsnew`。第一段是 0.17.5（2026-11-02，玩家回報的「切換顯示介面」藏不住工具列）。
-- **紀錄**：`Zomboid/Lua/MinidoracatUI/WhatsNew.ini`，一行一個 MOD「`modId=版本`」，值是這台電腦最後看過的概要版本；空值＝見過這個 MOD、它還沒有概要。框架是唯一寫入者，整檔重寫（`getFileWriter` 一開就截斷）。讀檔時註解、沒有 id、沒有等號的行略過，同一個 id 以第一行為準。
+- **紀錄**：框架私檔 `MinidoracatUI/WhatsNew.ini`（位置見 §3.23），一行一個 MOD「`modId=版本`」，值是這台電腦最後看過的概要版本；空值＝見過這個 MOD、它還沒有概要。框架是唯一寫入者，整檔重寫。讀檔時註解、沒有 id、沒有等號的行略過，同一個 id 以第一行為準。
 - **判斷**（每次 `OnGameStart`，每個 MOD 一次）：沒有這一行＝新安裝，只記不跳；剛升到 rev 24 時大家也都沒有紀錄，所以框架自己與 `require=` 有本框架的 MOD（`getActivatedMods`＋`getModInfoByID(id):getRequire()`；引擎已去掉反斜線、沒去空白，`ChooseGameInfo.java:224`）就算沒登記也先記一行空值，它之後的第一段概要才跳得出來。登記的 `since` 比紀錄新（逐段比數字）才跳；看過了、降版、內文鍵查不到（`getTextOrNull` 回 nil）都不跳，也不改紀錄。翻譯先載英文再用玩家語言蓋過去（`Translator.java:340-353`），只寫英文的 MOD 照樣顯示英文。
 - **放出**：`OnGameStart` 在載入畫面按下「點擊開始」之後才觸發（`IngameState.java:766`）；多人進服後伺服器的 MOD 才載入，所以不在主選單做。`START_DELAY_MS` 後開始，每 `POLL_MS` 看一次：上一則概要還在畫面上、`Toast.pending` 不是空的、或 `Toast.active` 已有 `MAX_VISIBLE` 則就等——概要不進 Toast 佇列，不會擠掉別的 MOD 的通知。標題 `IGUI_MinidoracatUI_WhatsNew_Title`（MOD 名稱、概要版本），內文最多 `MAX_LINES` 行，停 `HOLD_MS`（游標停在上面時照 §3.4 暫停），完整內文照樣進通知紀錄。真的放出去才寫紀錄；玩家中途離開，剩下的下一場再放。佇列空了就拿掉 `OnTick`。
 - **玩家選項**：框架「選項 → MODS」頁的「顯示 MOD 更新概要」（`WhatsNewShow`，預設勾選；第一次用到時補讀一次 ini，同 ToastHistory）。關掉時要跳的改成只記，之後再打開也不補跳；遊戲中關掉，剩下的也只記。
-- **零 log**；讀寫失敗一律當沒有紀錄（最壞是少跳一次，不會一直跳）。
+- **零 log**；讀取失敗時不跳、不寫。寫入失敗時，下次進遊戲可能再次看到概要。
 
 **不做的事**：不在主選單跳；不顯示未讀數字或紅點（2026-10-20 裁定）；沒有能隨時回看全部更新的視窗（通知紀錄只留這次遊戲）；跳過幾版的玩家只看到最新一段（`since` 只有一個）；不管翻譯包與不依賴本框架的 MOD。
 
@@ -1059,7 +1066,7 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
 | API rev 21 通知位置與紀錄、工具列排版（**開發中**） | Toast 右上固定一欄（moodle 與 Dock 預設格內側，避開區只往下推、看預留高度）、玩家位置與往上疊（`Toast.setAnchor`，layout.ini）、紀錄（`Toast.history`）、預設停留 5 秒與游標暫停（§3.4）；`UI.ToastHistory` 紀錄視窗、移動模式與 Dock 入口（`toastHistory`）；`bell` 圖示（§3.6）；Dock 直排／橫排／方格（選項下拉＋把手右鍵選單）、往畫面中間長、提示框改到側邊、方向鍵照畫面（§3.16，沒有新旗標） | `scripts/test_rev21.lua`、`scripts/test_rev21_dock.lua`（見 §7）；ui-e2e `toast-sp` 實機截圖（與修改前 `ui-toast-before-1020` 同一套示意框）、`toast-input-sp`（背景真點擊、拖曳、方向鍵、Enter、Esc）與 `dock-layout-sp`（四個真 consumer＋示意入口，真右鍵選單切換三種排版、拖到左下、方向鍵）；下游聯測 11 個 consumer 全過（NoticeBoard `test_nbpanel.lua` 的進場座標改成 rev 21 的值） |
 | API rev 22 方格清單（**開發中**） | `UI.TileGrid`（§3.22）：固定格高方格、12px 捲軸預留、選取框與 hover、鍵盤與手把游標、hover 提示、focusRect 不出元件 | `scripts/test_rev22.lua`（見 §7）；Safehouse 物品搜尋面板接用並實機驗證（滑鼠、鍵盤、手把、捲動中的焦點框、提示）後定版 |
 | API rev 23 設定備份（**開發中**） | `UI.ModOptionsBackup.protect`（§3.23）：consumer 自己的 `PZAPI.ModOptions` 設定被原版清空或黏行時逐筆補回、遊戲中每分鐘跟上備份 | `scripts/test_rev23.lua`（見 §7）；MiniMap 接用並以 E2E（單人與多人，沒有 Fixes）實機驗證清空後補回後定版 |
-| API rev 24 更新概要通知（**開發中**） | `UI.WhatsNew.register`（§3.24）：MOD 更新後第一次進遊戲跳一則更新概要、同時只放一則、不進 Toast 佇列，紀錄在 `Zomboid/Lua/MinidoracatUI/WhatsNew.ini`，玩家可在選項關掉 | `scripts/test_rev24.lua`（見 §7）；ui-e2e 實機：預先寫好舊紀錄並登記示範概要，進遊戲 5 秒後右上角出現、紀錄更新，再進一次不跳 |
+| API rev 24 更新概要通知（**開發中**） | `UI.WhatsNew.register`（§3.24）：MOD 更新後第一次進遊戲跳一則更新概要、同時只放一則、不進 Toast 佇列，紀錄在框架私檔 `MinidoracatUI/WhatsNew.ini`，玩家可在選項關掉 | `scripts/test_rev24.lua`（見 §7）；ui-e2e 實機：預先寫好舊紀錄並登記示範概要，進遊戲 5 秒後右上角出現、紀錄更新，再進一次不跳 |
 | API rev 25 挑選器多選（**開發中**） | ItemPicker 的 `multi`／`maxPicks`／`onPickMany`／`doneTitle`、`open(picked)`、`done()`：列尾開關、底部計數＋完成鈕、達上限拒勾、勾選不因搜尋清掉（§3.14） | `scripts/test_rev25.lua`（見 §7）；Economy 求購單「也接受」清單接用（旗標缺席時退回一次加一種），實機以滑鼠、鍵盤、手把勾選與完成後定版 |
 | API rev 26 不擋操作的 Dialog | `Dialog.show` 的 `modal = false`（不鋪全螢幕遮罩、不吃滑鼠，Enter 只在焦點框亮著時收）與 `anchor = "mouse"`（開在游標旁，夾到下緣時放到游標上方）（§3.7） | `scripts/test_rev26.lua`（見 §7）；ui-e2e `dialog-sp` 拍非模態框；Cleaner 刪除確認框接用（旗標缺席時退回原版框），Cleaner E2E `capsule-delete-mp`、`confirm-swing-mp` 看框外左鍵進遊戲 |
 | API rev 27 Dock 玩家設定 | 閒置時不透明度（100／75／50／25%，狀態標記不變淡）、玩家勾選要顯示的入口（`Dock.ini`）、工具列設定視窗、把手成為鍵盤與手把的焦點目標、`register` 失敗回原因、`drawIcon` 的 `alpha` 參數、直排與橫排溢出換行；公開指南 `docs/DOCK_API.md`（§3.16） | `scripts/test_rev27.lua`（見 §7）；ui-e2e `dock-prefs-sp`：真右鍵開選單與設定視窗、藏起入口後 `Dock.ini` 與畫面、只剩把手、真鍵盤走到把手開視窗、不寫 `require=` 的外部登記 |

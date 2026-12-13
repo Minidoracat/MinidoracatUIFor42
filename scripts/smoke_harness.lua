@@ -596,9 +596,10 @@ end
 
 -- 載入三個 widget 檔（V1 已在情境一載入；E0 環境＝無 NinePatchTexture，皮膚走直角）
 local MOD_LUA = "MOD/MinidoracatUIFor42/Contents/mods/MinidoracatUIFor42/42/media/lua/client/MinidoracatUI/"
--- 框架內部模組 TextWrap 以 require 取回傳值：只讓它找得到（preload），其他 require 照舊失敗，
+-- 框架內部的純 Lua 模組以 require 取回傳值：只預載這些，其他 require 照舊失敗，
 -- 「依賴缺席」情境（Controls／V1／Table 未載入）才模擬得出來
 package.preload["MinidoracatUI/TextWrap"] = function() return dofile(MOD_LUA .. "TextWrap.lua") end
+package.preload["MinidoracatUI/IniFiles"] = function() return dofile(MOD_LUA .. "IniFiles.lua") end
 dofile(MOD_LUA .. "Widgets/FloatButton.lua")
 dofile(MOD_LUA .. "Widgets/Toast.lua")
 dofile(MOD_LUA .. "VirtualList.lua")

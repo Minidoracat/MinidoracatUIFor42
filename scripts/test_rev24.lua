@@ -26,6 +26,8 @@ local saved = { getFileReader = getFileReader, getFileWriter = getFileWriter, PZ
 local keepCap, keepApi = UI.CAPABILITIES.whatsNew, UI.WhatsNew
 
 local disk, writes = {}, 0
+local keepExists, keepStorage = cacheFileExists, getModStorage
+cacheFileExists = function(name) return disk[name] ~= nil end
 local readerThrows = false
 local ALLOWED = { ini = true, cfg = true, txt = true, log = true, json = true }
 getFileWriter = function(name, create, append)
@@ -308,12 +310,29 @@ check(#notes() == 0, "雜行略過、同 id 取第一行：6.0.0 看過了")
 check(sameList(fileLines(), { HEADER, "ModA=6.0.0", "MinidoracatUIFor42=", "ModB=", "ModC=" }),
     "重寫紀錄：保留原順序、補上沒見過的 MOD、雜行不留")
 
--- 11. 讀檔拋錯：當沒有紀錄（只記不跳），不拋錯
+-- 11. 讀檔拋錯：不跳也不寫
+local before = disk[FILE]
 readerThrows = true
 local okRun = pcall(session, { noteA("7.0.0") })
 readerThrows = false
 frames(20000)
-check(okRun and #notes() == 0, "讀檔拋錯：不拋錯、不跳（最壞少跳一次）")
+check(okRun and #notes() == 0 and disk[FILE] == before, "讀檔拋錯：不跳，不拿空紀錄覆蓋原檔")
+local private = "ui/" .. FILE
+getModStorage = function()
+    return {
+        exists = function(_, name) return name == FILE end,
+        reader = function() return getFileReader(disk[private] and private or FILE, false) end,
+        writer = function() return getFileWriter(private, true, false) end,
+    }
+end
+session({ noteA("7.0.0") })
+frames(5200)
+check(#notes() == 1 and disk[FILE] == before and disk[private]:find("ModA=7.0.0", 1, true),
+    "RC4 舊紀錄先讀再整份寫到 UI 新根，舊檔不動")
+session({ noteA("7.0.0") })
+frames(12000)
+check(#notes() == 0 and disk[FILE] == before, "重開優先使用新根，概要不重跳")
+cacheFileExists, getModStorage = keepExists, keepStorage
 
 -- 12. 沒有 Toast：不掛能力、不掛事件
 local keepToast = UI.Toast

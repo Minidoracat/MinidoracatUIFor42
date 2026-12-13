@@ -10,8 +10,8 @@
 --   spec.name   選用：標題用的 MOD 名稱翻譯鍵；沒有或查不到時用 mod.info 的 name
 --   在 consumer 的檔案載入時呼叫；同一個 modId 再登記是覆寫。OnGameStart 之後才登記的，下一場才算。
 --
--- 紀錄：Zomboid/Lua/MinidoracatUI/WhatsNew.ini，一行一個 MOD「modId=版本」，值是這台電腦最後看過的概要版本
---   （空值＝見過這個 MOD、它還沒有概要）。框架是唯一寫入者，每次整檔重寫（getFileWriter 一開就截斷）。
+-- 紀錄：UI 私檔 MinidoracatUI/WhatsNew.ini，一行一個 MOD「modId=版本」，值是這台電腦最後看過的概要版本
+--   （空值＝見過這個 MOD、它還沒有概要）。框架是唯一寫入者，每次整檔重寫。
 -- 判斷（每次 OnGameStart，每個 MOD 一次）：
 --   沒有這一行 → 只記不跳（新安裝；剛升到 rev 24 時大家也都沒有紀錄）。所以本框架自己與 require= 有本框架的
 --     MOD 就算沒登記也先記一行空值，它之後的第一段概要才跳得出來；
@@ -38,6 +38,9 @@ if not (UI.Toast and UI.Toast.show and UI.Toast.active and UI.Toast.pending) the
 end
 
 local Toast = UI.Toast
+local loaded, Files = pcall(require, "MinidoracatUI/IniFiles")
+if not loaded or type(Files) ~= "table" then return end
+local snapshot
 
 local FRAMEWORK_ID = "MinidoracatUIFor42"
 local FILE = "MinidoracatUI/WhatsNew.ini"
@@ -91,38 +94,26 @@ end
 -- ---------- 紀錄檔 ----------
 
 local function readSeen()
+    snapshot = Files.read(FILE)
+    if not snapshot then return nil end
     local map, order = {}, {}
-    local reader = nil
-    local ok = pcall(function()
-        reader = getFileReader(FILE, false)
-        if not reader then return end
-        while true do
-            local line = reader:readLine()
-            if line == nil then break end
-            local id, version = string.match(line, "^([^#=][^=]*)=(.*)$")
-            if id and map[id] == nil then
-                map[id] = version
-                order[#order + 1] = id
-            end
+    for i = 1, #snapshot do
+        local id, version = string.match(snapshot[i], "^([^#=][^=]*)=(.*)$")
+        if id and map[id] == nil then
+            map[id] = version
+            order[#order + 1] = id
         end
-    end)
-    if reader then pcall(reader.close, reader) end
-    if not ok then return {}, {} end
+    end
     return map, order
 end
 
 local function writeSeen()
-    local writer = nil
-    pcall(function()
-        writer = getFileWriter(FILE, true, false)
-        if not writer then return end
-        writer:write(HEADER .. "\r\n")
-        for i = 1, #seenOrder do
-            local id = seenOrder[i]
-            writer:write(id .. "=" .. seen[id] .. "\r\n")
-        end
-    end)
-    if writer then pcall(writer.close, writer) end
+    local lines = { HEADER }
+    for i = 1, #seenOrder do
+        local id = seenOrder[i]
+        lines[#lines + 1] = id .. "=" .. seen[id]
+    end
+    if Files.replace(FILE, lines, snapshot) then snapshot = lines end
 end
 
 local function markSeen(id, version)
@@ -189,6 +180,7 @@ end
 local function start()
     queue, current = {}, nil
     seen, seenOrder = readSeen()
+    if not seen then return end
     local ids, has = { FRAMEWORK_ID }, { [FRAMEWORK_ID] = true }
     for i = 1, #noteOrder do
         local id = noteOrder[i]

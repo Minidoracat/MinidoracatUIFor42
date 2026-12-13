@@ -1,8 +1,8 @@
 -- MinidoracatUI/ModOptionsBackup — consumer 自己的 PZAPI.ModOptions 設定的備份與逐筆補回（rev 23，modOptionsBackup）。
 --
 -- 為什麼：所有 MOD 的設定都在同一個 Zomboid/Lua/ModOptions.ini。主選單沒有任何 MOD 建選項時，原版
--- MainOptions:create 不 load（MainOptions.lua:409-411），按套用卻照樣 save（:3766），getFileWriter 一開就截斷
--- （LuaManager getFileWriter 的 FileOutputStream append=false），整個檔案變成 0 byte：多人玩家主選單常常沒啟用
+-- MainOptions:create 不 load（MainOptions.lua:409-411），按套用卻照樣 save，開啟原版 writer 就截斷，
+-- 整個檔案變成 0 byte：多人玩家主選單常常沒啟用
 -- MOD，進服後所有設定回到預設。save 寫回未載入 MOD 的行時不補換行（ModOptions.lua:286-288），那些行黏成一行，
 -- 下次只有第一筆被認得、值也讀不對。框架不改原版函式（鐵則），改由 consumer 建好選項後呼叫 protect，各自補回自己的設定。
 --
@@ -14,7 +14,7 @@
 --      就把備份那行接到檔尾。「自己的一行」＝以 | 切開（同 luautils.split，空欄不算）第 2、3 欄是本 MOD 與這個
 --      選項、而且不超過 4 欄：黏行的第一筆超過 4 欄，原版讀不到正確的值。型別不看（舊 combobox 行留給 consumer
 --      自己的遷移），檔案裡有的一律以檔案為準。寫完讀回比對，不符就寫回原內容、不算補回。
---   2. 備份 Zomboid/Lua/MinidoracatUI/ModOptions_<modID>.ini＝依 options.data 順序，檔案裡本 MOD 的行（同一選項以
+--   2. UI 私檔 MinidoracatUI/ModOptions_<modID>.ini＝依 options.data 順序，檔案裡本 MOD 的行（同一選項以
 --      最後一行為準，同原版 load），檔案裡沒有的選項留上一份備份的行；改了型別的舊行丟掉（不會補回），還沒註冊的
 --      選項（之後才加，或已刪除）的行留在檔尾，等它註冊再補。內容沒變不寫，沒有任何一行時不建檔。
 --   3. 遊戲中 EveryOneMinute（間隔至少 MIN_INTERVAL_MS 真實時間）讀一次 ModOptions.ini，照第 2 步更新每個 protect
@@ -27,14 +27,16 @@ if not (MinidoracatUI and MinidoracatUI.v1) then
     pcall(require, "MinidoracatUI/V1")
 end
 
-local Backup = {}
+local loaded, Files = pcall(require, "MinidoracatUI/IniFiles")
+if not loaded or type(Files) ~= "table" then return end
 
-local MAIN = "ModOptions.ini"
+local Backup = {}
+local MAIN = Files.MAIN
 local BACKUP_PREFIX = "MinidoracatUI/ModOptions_"
 -- 遊戲 1 分鐘只有真實幾秒（原版預設一天 1.5 小時＝3.75 秒，一天 1 小時＝2.5 秒）；間隔只決定備份多久跟上這一場的改動
 local MIN_INTERVAL_MS = 60000
 
-local entries = {} -- modID -> { options = ..., name = 備份檔名, lines = 備份內容（nil＝沒有備份檔） }
+local entries = {} -- modID -> { options, name, lines, blocked }
 local order = {}   -- modID，依第一次 protect 的順序
 local lastTick = nil
 local seen = nil  -- 每個備份都已跟上的 ModOptions.ini 內容；nil＝下次每分鐘處理一定重做
@@ -47,44 +49,24 @@ local function fields(line)
     return t
 end
 
-local function readLines(name)
-    local r = getFileReader(name, false)
-    if not r then return nil end
-    local out = {}
-    while true do
-        local line = r:readLine()
-        if line == nil then break end
-        out[#out + 1] = line
+-- 只收原版 load 能套用的值；尤其不能把截斷的 tickbox 當成已補回。
+local function validValue(kind, value)
+    if value == nil then return false end
+    if kind == "textentry" then return true end
+    if kind == "tickbox" then return value == "true" or value == "false" end
+    if kind == "multipletickbox" then
+        local count = 0
+        for v in string.gmatch(value, "[^ ]+") do
+            if v ~= "true" and v ~= "false" then return false end
+            count = count + 1
+        end
+        return count > 0
     end
-    r:close()
-    return out
-end
-
-local function writeLines(name, lines)
-    local w = getFileWriter(name, true, false)
-    if not w then return false end
-    for i = 1, #lines do
-        w:write(lines[i] .. "\r\n")
+    if kind == "colorpicker" then
+        local r, g, b, a = string.match(value, "^(%S+) (%S+) (%S+) (%S+)$")
+        return tonumber(r) and tonumber(g) and tonumber(b) and tonumber(a)
     end
-    w:close()
-    return true
-end
-
-local function same(a, b)
-    if a == nil or b == nil or #a ~= #b then return false end
-    for i = 1, #a do
-        if a[i] ~= b[i] then return false end
-    end
-    return true
-end
-
--- 寫完讀回比對；不符就寫回 previous（nil＝原本沒有這個檔，寫回空檔）並回 false
-local function writeVerified(name, lines, previous)
-    if writeLines(name, lines) and same(readLines(name), lines) then
-        return true
-    end
-    writeLines(name, previous or {})
-    return false
+    return tonumber(value) ~= nil
 end
 
 -- lines 裡本 MOD 還註冊、型別相同的行：id -> line（同一選項以最後一行為準）
@@ -93,11 +75,11 @@ local function ownLines(options, lines)
     if lines == nil then return own end
     local modID = options.modOptionsID
     for i = 1, #lines do
-        local t = fields(lines[i])
-        if t[2] == modID and #t <= 4 then
-            local opt = options.dict[t[3]]
-            if opt ~= nil and opt.getValue ~= nil and opt.type == t[1] then
-                own[t[3]] = lines[i]
+        local kind, id, key, value = string.match(lines[i], "^([^|]+)|([^|]+)|([^|]+)|([^|]*)$")
+        if id == modID then
+            local opt = options.dict[key]
+            if opt and opt.getValue and opt.type == kind and validValue(kind, value) then
+                own[key] = lines[i]
             end
         end
     end
@@ -123,7 +105,7 @@ local function group(fileLines)
 end
 
 -- modLines＝ModOptions.ini 裡本 MOD 的行（group 的一項，nil＝沒有）；備份已跟上（沒變或寫入成功）回 true
-local function refresh(entry, modLines)
+local function refresh(entry, modLines, unchecked)
     local options = entry.options
     local fileOwn, oldOwn = ownLines(options, modLines), ownLines(options, entry.lines)
     local nextLines = {}
@@ -146,33 +128,20 @@ local function refresh(entry, modLines)
             end
         end
     end
-    if #nextLines == 0 or same(old, nextLines) then return true end
-    if writeVerified(entry.name, nextLines, old) then
-        entry.lines = nextLines
-        return true
-    end
-    return false
+    if #nextLines == 0 or Files.same(old, nextLines) then return true end
+    -- 補回主檔時已讀回，否則先確認來源不是單次短讀，再把主檔的值帶入備份。
+    if unchecked and not Files.same(unchecked, Files.read(MAIN)) then return false end
+    local written, prefix = Files.replace(entry.name, nextLines, old)
+    if written then entry.lines = nextLines elseif prefix then entry.lines = prefix end
+    return written
 end
 
-local function protectInner(options)
-    local modID = options.modOptionsID
-    local entry = entries[modID]
-    if entry == nil then
-        entry = { name = BACKUP_PREFIX .. string.gsub(modID, "[^%w_]", "_") .. ".ini" }
-        entry.lines = readLines(entry.name)
-        entries[modID] = entry
-        order[#order + 1] = modID
-    end
-    entry.options = options
-    seen = nil -- 只有這個 MOD 跟上了現在的檔案
-
-    local fileLines = readLines(MAIN)
-    local modLines = group(fileLines)[modID] or {}
+local function missing(options, saved, fileLines)
+    local modLines = group(fileLines)[options.modOptionsID] or {}
     local present = {}
     for i = 1, #modLines do
         present[fields(modLines[i])[3]] = true
     end
-    local saved = ownLines(options, entry.lines)
     local add = {}
     local data = options.data
     for i = 1, #data do
@@ -182,20 +151,60 @@ local function protectInner(options)
         end
     end
 
-    local restored = 0
-    if #add > 0 then
-        local nextLines = {}
-        if fileLines ~= nil then
-            for i = 1, #fileLines do nextLines[i] = fileLines[i] end
-        end
-        for i = 1, #add do nextLines[#nextLines + 1] = add[i] end
-        if writeVerified(MAIN, nextLines, fileLines) then
-            for i = 1, #add do modLines[#modLines + 1] = add[i] end
-            restored = #add
+    return modLines, add
+end
+
+local function protectInner(options)
+    local modID = options.modOptionsID
+    local entry = entries[modID]
+    if not entry then
+        entry = { name = BACKUP_PREFIX .. string.gsub(modID, "[^%w_]", "_") .. ".ini" }
+        entries[modID] = entry
+        order[#order + 1] = modID
+    end
+    entry.blocked = true -- 判讀失敗時，每分鐘處理也不能拿不可信的檔案更新備份
+    seen = nil
+
+    -- 有些 consumer 在檔案載入時就立刻 load；讓已啟用、排在後面的 Fixes 也能先安裝。
+    local prepare
+    local mods = getActivatedMods and getActivatedMods()
+    if mods and (mods:contains("MinidoracatFixesFor42") or mods:contains("\\MinidoracatFixesFor42")) then
+        prepare = require("Fixes/MDFX_ModOptionsPersist")
+        if type(prepare) ~= "function" then
+            -- 舊版只把包好的 load 存在標記上，沒有回傳預處理函式。
+            if type(PZAPI.ModOptions.MDFX_ModOptionsPersist) ~= "function" then return nil end
+            prepare = nil
         end
     end
-    refresh(entry, modLines)
-    return restored
+
+    local backup = Files.read(entry.name)
+    local fileLines = Files.read(MAIN)
+    if not backup or not fileLines then return nil end
+    local saved = ownLines(options, backup)
+    local modLines, add = missing(options, saved, fileLines)
+    if #add > 0 and prepare then
+        -- 先救黏行及整個不見的 MOD，不能讓 UI 的舊值排在拆出的新值之後。
+        if prepare() ~= true then return nil end
+        fileLines = Files.read(MAIN)
+        if not fileLines then return nil end
+        modLines, add = missing(options, saved, fileLines)
+    end
+    if #add > 0 then
+        local nextLines = {}
+        for i = 1, #fileLines do nextLines[i] = fileLines[i] end
+        for i = 1, #add do nextLines[#nextLines + 1] = add[i] end
+        local written = Files.replace(MAIN, nextLines, fileLines)
+        if written == nil then return nil end
+        if not written then
+            -- 已驗證主檔回復：這次不更新備份，之後仍須跟上玩家自己存的新值。
+            entry.options, entry.lines, entry.blocked = options, backup, false
+            return 0
+        end
+        for i = 1, #add do modLines[#modLines + 1] = add[i] end
+    end
+    entry.options, entry.lines, entry.blocked = options, backup, false
+    refresh(entry, modLines, #add == 0 and fileLines or nil)
+    return #add
 end
 
 function Backup.protect(options)
@@ -209,14 +218,16 @@ function Backup.protect(options)
 end
 
 local function refreshAll()
-    local fileLines = readLines(MAIN)
-    if fileLines == nil or same(fileLines, seen) then return end
+    local fileLines = Files.read(MAIN)
+    if not fileLines or fileLines == Files.MISSING or Files.same(fileLines, seen) then return end
     seen = nil
+    if not Files.same(fileLines, Files.read(MAIN)) then return end
     local byMod = group(fileLines)
     local ok = true
     for i = 1, #order do
         local modID = order[i]
-        if not refresh(entries[modID], byMod[modID]) then ok = false end
+        local entry = entries[modID]
+        if not entry.blocked and not refresh(entry, byMod[modID], nil) then ok = false end
     end
     if ok then seen = fileLines end
 end

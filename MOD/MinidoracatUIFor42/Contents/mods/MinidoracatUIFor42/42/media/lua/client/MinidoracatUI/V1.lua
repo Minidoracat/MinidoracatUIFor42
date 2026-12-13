@@ -849,7 +849,7 @@ MinidoracatUI.v1 = {
     -- rev 23：UI.ModOptionsBackup.protect(options)：consumer 自己的 PZAPI.ModOptions 設定的備份與逐筆補回
     --         （ModOptionsBackup.lua，modOptionsBackup；設定檔被原版清空或黏行時補回，不改原版函式）
     -- rev 24：UI.WhatsNew.register(spec)：MOD 更新後第一次進遊戲跳一則更新概要（WhatsNew.lua，whatsNew；
-    --         紀錄在 Zomboid/Lua/MinidoracatUI/WhatsNew.ini，同時只放一則、不進 Toast 佇列）
+    --         紀錄在 UI 私檔 MinidoracatUI/WhatsNew.ini，同時只放一則、不進 Toast 佇列）
     -- rev 25：ItemPicker 多選模式（opts.multi／maxPicks／onPickMany／doneTitle、open(picked)、done()；
     --         Widgets/ItemPicker.lua，itemPickerMulti；沒帶 multi 時與 rev 24 相同）
     -- rev 26：Dialog.show 的 opts.modal = false（不鋪全螢幕遮罩、不吃滑鼠，Enter 只在焦點框亮著時收）與

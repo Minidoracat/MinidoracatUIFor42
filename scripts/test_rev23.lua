@@ -3,7 +3,11 @@
 -- stub：getFileWriter 只收 ini 等副檔名、一開就截斷（FileOutputStream append=false）、close 時落盤；getFileReader 照
 -- BufferedReader.readLine（\r\n、\n、\r 都算行尾），createIfNull=false 時檔案不存在回 nil。
 local ctx = ...
-local check, UI = ctx.check, ctx.UI
+local UI, count = ctx.UI, 0
+local function check(cond, label)
+    count = count + 1
+    ctx.check(cond, label)
+end
 
 local PZ_HOME = os.getenv("PZ_HOME") or "D:/SteamLibrary/steamapps/common/ProjectZomboid"
 local MAIN = "ModOptions.ini"
@@ -27,7 +31,9 @@ end
 
 -- ── 暫換的全域（檔尾還原） ───────────────────────────────────────────
 local saved = { getFileReader = getFileReader, getFileWriter = getFileWriter, PZAPI = PZAPI, luautils = luautils,
-    Events = Events, print = print }
+    Events = Events, print = print, cacheFileExists = cacheFileExists, getModStorage = getModStorage,
+    GameFile = GameFile, iter = iter, getActivatedMods = getActivatedMods, require = require }
+getActivatedMods = nil
 local prints = 0
 
 local disk, writes, reads = {}, {}, {} -- reads：檔名 → getFileReader 開了幾次
@@ -72,6 +78,41 @@ getFileReader = function(name, create)
         close = function() end,
     }
 end
+cacheFileExists = function(name) return disk[name] ~= nil end
+local diskReader, diskWriter = getFileReader, getFileWriter
+local main = {
+    exists = function() return disk[MAIN] ~= nil end,
+    writer = function() return diskWriter(MAIN, true, false) end,
+    lines = function()
+        local r, values = diskReader(MAIN, false), {}
+        if r then
+            while true do
+                local line = r:readLine()
+                if not line then break end
+                values[#values + 1] = line
+            end
+            r:close()
+        end
+        return { size = function() return #values end, get = function(_, i) return values[i + 1] end }
+    end,
+}
+iter = function(list)
+    local i = -1
+    return function()
+        i = i + 1
+        if i < list:size() then return i, list:get(i) end
+    end
+end
+local storage = {
+    exists = function(_, name) return disk[name] ~= nil end,
+    reader = function(_, name) return diskReader(name, false) end,
+    writer = function(_, name) return diskWriter(name, true, false) end,
+}
+local function enableRC4()
+    GameFile = { MOD_OPTIONS = main }
+    getModStorage = function() return storage end
+end
+if VANILLA_MODOPTIONS:find("GameFile.MOD_OPTIONS", 1, true) then enableRC4() end
 luautils = {}
 assert(load(VANILLA_LUAUTILS, "=luautils.lua"))()
 
@@ -378,10 +419,12 @@ end
 --     不量時間：harness 跑在標準 Lua，速度和 Kahlua 不同
 do
     local SRC = "@" .. ctx.MOD_LUA .. "ModOptionsBackup.lua"
+    local IO = "@" .. ctx.MOD_LUA .. "IniFiles.lua"
     local function moduleLines(fn)
         local n = 0
         debug.sethook(function()
-            if debug.getinfo(2, "S").source == SRC then n = n + 1 end
+            local source = debug.getinfo(2, "S").source
+            if source == SRC or source == IO then n = n + 1 end
         end, "l")
         fn()
         debug.sethook()
@@ -417,7 +460,152 @@ do
         string.format("檔案有變：整份只切一次（5 個 MOD 執行 %d 行、1 個 %d 行，上限 1.5 倍）", five, one))
 end
 
+-- 主檔、UI 私檔與舊根各放相反內容。即使用舊原版跑，這段也驗證 RC4 分流。
+enableRC4()
+local yes, no = "tickbox|MineMod|a|true\r\n", "tickbox|MineMod|a|false\r\n"
+local late, other = "tickbox|MineMod|late|true\r\n", "tickbox|OtherMod|o1|true\r\n"
+local shadow, legacy = "ui/" .. MAIN, "legacy/" .. BK
+local function privateKey(name)
+    if name == MAIN then return shadow end
+    if disk[name] == nil then return "legacy/" .. name end
+    return name
+end
+storage.exists = function(_, name) return disk[privateKey(name)] ~= nil end
+storage.reader = function(_, name) return diskReader(privateKey(name), false) end
+storage.writer = function(_, name) return diskWriter(name == MAIN and shadow or name, true, false) end
+getFileReader = function(name, create) return diskReader(privateKey(name), create) end
+getFileWriter = function(name, create, append) return diskWriter(name == MAIN and shadow or name, create, append) end
+local function restore()
+    session()
+    return protect(regMine())
+end
+disk = { [legacy] = yes .. late, [shadow] = no, [MAIN] = other }
+check(restore() == 1 and disk[MAIN] == other .. yes and disk[shadow] == no and not disk[BK],
+    "同名私檔反值不參與：真主檔保留他人行，從舊根補回，未修改備份不搬")
+disk[MAIN] = no
+ctx.advance(60000)
+runTick()
+check(disk[BK] == no .. late and disk[legacy] == yes .. late, "每分鐘跟真主檔改值，未註冊行一起寫新根，舊檔不動")
+disk[MAIN] = nil
+check(restore() == 1 and disk[MAIN] == no and restore() == 0, "新舊備份相反：缺主檔補新值，再重開不重複")
+disk[MAIN], disk[BK] = "", ""
+check(restore() == 0 and disk[MAIN] == "", "零長新根遮住舊根，不能回補舊值")
+disk[BK] = "tickbox|MineMod|a|tru\r\nslider|MineMod|s|oops\r\ncolorpicker|MineMod|col|0 1\r\nmultipletickbox|MineMod|m|t\r\n"
+check(restore() == 0 and disk[MAIN] == "", "壞值不算補回，不能寫進原版")
+disk[BK] = "textentry|MineMod|txt|\r\n"
+check(restore() == 1 and disk[MAIN] == disk[BK], "文字設定允許空值")
+disk = { [MAIN] = other, [BK] = yes, [shadow] = no }
+GameFile.MOD_OPTIONS = nil
+check(restore() == nil and disk[MAIN] == other and disk[BK] == yes and disk[shadow] == no,
+    "儲存已分根但缺主檔能力：停寫，不退到私檔")
+GameFile.MOD_OPTIONS = main
+local before, open = main.lines, main.writer
+local called = 0
+main.writer = function() called = called + 1 end
+check(restore() == nil and called == 1 and disk[MAIN] == other, "writer 開啟失敗不再次嘗試截斷")
+main.writer = open
+local readsMain = 0
+main.lines = function()
+    readsMain = readsMain + 1
+    if readsMain == 1 then return { size = function() return 0 end } end
+    return before()
+end
+check(restore() == nil and disk[MAIN] == other, "寫前讀到不同內容，不用先前的空快照覆蓋主檔")
+main.lines = before
+local openBackup = storage.reader
+storage.reader = function() return nil end
+check(restore() == nil and disk[BK] == yes and disk[MAIN] == other, "既有備份無法開啟：不視為缺檔")
+storage.reader = function()
+    local once = true
+    return {
+        readLine = function()
+            if once then once = false; return "tickbox|MineMod|a|true" end
+            -- Java 反射例外回零值，不是正常 EOF 的一個 nil。
+        end,
+        close = function() end,
+    }
+end
+check(restore() == nil and disk[MAIN] == other, "備份讀到半途回零值，不拿前半段補設定")
+storage.reader = openBackup
+local exists = main.exists
+main.exists = function() end
+check(restore() == nil and disk[MAIN] == other, "無法判定主檔是否存在，不能當作缺檔")
+main.exists = exists
+main.lines = function() end
+check(restore() == nil and disk[MAIN] == other and disk[BK] == yes, "GameFile 沒回清單時不動主檔和備份")
+main.lines = before
+dropWrite[MAIN] = true
+check(restore() == 0 and disk[MAIN] == other and disk[BK] == yes, "主檔截斷後驗證失敗，回復其他 MOD 行")
+disk[MAIN] = other .. no
+ctx.advance(60000)
+runTick()
+check(disk[BK] == no, "主檔已確認回復後，同場仍跟上玩家另存的新值")
+disk[MAIN], disk[BK] = other, yes
+check(restore() == 1 and disk[MAIN] == other .. yes, "失敗未污染狀態，下次可補")
+disk[BK], dropWrite[BK] = nil, true
+check(restore() == 0 and disk[BK] == "", "首寫備份被丟，空檔不算已跟上")
+ctx.advance(60000)
+runTick()
+check(disk[BK] == yes, "首寫留下空檔，下一輪仍更新備份")
+local both = yes .. "slider|MineMod|s|80\r\n"
+local writer = storage.writer
+disk[MAIN], disk[BK] = both, nil
+storage.writer = function(storageSelf, name)
+    local w = writer(storageSelf, name)
+    local write = w.write
+    w.write = function(self, s)
+        if write then write(self, s); write = nil end
+    end
+    return w
+end
+check(restore() == 0 and disk[BK] == yes, "首寫只存第一行，不算全部成功")
+storage.writer = writer
+ctx.advance(60000)
+runTick()
+check(disk[BK] == both, "首寫留下已確認的前綴，下輪把第二行也補齊")
+disk[MAIN], disk[BK] = no .. yes, yes
+local function shortOnce()
+    main.lines = before
+    return { size = function() return 1 end, get = function() return "tickbox|MineMod|a|false" end }
+end
+main.lines = shortOnce
+check(restore() == 0 and disk[BK] == yes, "主檔只讀到同鍵第一行，沒有待補項也不能用短讀刷新備份")
+main.lines = shortOnce
+ctx.advance(60000)
+runTick()
+check(disk[BK] == yes, "分鐘處理也不採用單次短讀的舊值")
+getFileReader, getFileWriter = diskReader, diskWriter
+
+-- Fixes 由自己的模組處理整檔，UI 必須重讀，不能把備份的舊值蓋在拆開的新值後面。
+getActivatedMods = function() return { contains = function(_, id) return id == "MinidoracatFixesFor42" end } end
+local hook, required = nil, 0
+require = function(path)
+    assert(path == "Fixes/MDFX_ModOptionsPersist")
+    required = required + 1
+    return hook
+end
+disk = { [MAIN] = other, [BK] = no }
+check(restore() == nil and disk[MAIN] == other, "Fixes 已啟用但載入失敗：停寫")
+session()
+PZAPI.ModOptions.MDFX_ModOptionsPersist = PZAPI.ModOptions.load
+check(protect(regMine()) == 1 and disk[MAIN] == other .. no, "舊版 Fixes 已安裝但沒有預處理入口，仍逐項補回")
+hook = function() return false end
+disk[MAIN] = other
+check(restore() == nil and disk[MAIN] == other, "Fixes 判定不安全，不改主檔")
+disk[MAIN] = yes
+ctx.advance(60000)
+runTick()
+check(disk[BK] == no, "預處理失敗後，每分鐘處理不覆寫備份")
+disk[MAIN], disk[BK] = "tickbox|OtherMod|o1|true" .. yes, no .. "slider|MineMod|s|80\r\n"
+hook = function() disk[MAIN] = other .. yes; return true end
+check(restore() == 1 and disk[MAIN] == other .. yes .. "slider|MineMod|s|80\r\n" and has(disk[BK], "tickbox|MineMod|a|true"),
+    "Fixes 拆開後重讀：真值優先、只補剩餘項，備份跟上新值")
+disk, required = { [MAIN] = other }, 0
+check(restore() == 0 and required == 1 and disk[MAIN] == other, "無 UI 備份也讓頂層 consumer 首次 load 用到已啟用的 Fixes")
 check(prints == 0, "全程零 log")
 
-for k, v in pairs(saved) do _G[k] = v end
-return 40
+getFileReader, getFileWriter, cacheFileExists = saved.getFileReader, saved.getFileWriter, saved.cacheFileExists
+GameFile, getModStorage, iter = saved.GameFile, saved.getModStorage, saved.iter
+getActivatedMods, require = saved.getActivatedMods, saved.require
+PZAPI, luautils, Events, print = saved.PZAPI, saved.luautils, saved.Events, saved.print
+return count
