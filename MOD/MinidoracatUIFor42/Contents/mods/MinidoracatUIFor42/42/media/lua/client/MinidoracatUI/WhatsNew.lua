@@ -57,7 +57,7 @@ local queue = {}                -- 這一場要放的概要：{ modId, since, ti
 local current = nil             -- 畫面上那一則概要的 Toast 實例
 local startAt, lastPoll = 0, 0
 local ticking = false
-local modOptions, optionsLoaded = nil, false
+local modOptions = nil
 local tick -- 下面定義；stop() 要用同一個函式參照 Remove
 
 -- ---------- 玩家選項：顯示 MOD 更新概要（選項 → MODS，預設勾選；寫法同 ToastHistory.lua） ----------
@@ -76,14 +76,10 @@ if type(PZAPI) == "table" and type(PZAPI.ModOptions) == "table" and type(PZAPI.M
     if ok then modOptions = created end
 end
 
--- 沒有值或讀不到一律當打開。ini 原版只在選項畫面建立時讀回，第一次用到時自己補讀一次；之後只看記憶體裡的值
--- （遊戲中改選項時 MainOptions 先把畫面值寫回 option.value，MainOptions.lua:3760-3762）
+-- 原版 OnGameStart 建立 MainOptions 時已讀過選項（42.22.2 MainScreen.lua:2159,1770,682；MainOptions.lua:409-410,2791）。
+-- 只看目前的值；重讀會覆蓋其他 MOD 尚未存檔的變更（ModOptions.lua:292 起）。
 local function optionOn()
     if not modOptions then return true end
-    if not optionsLoaded then
-        optionsLoaded = true
-        pcall(PZAPI.ModOptions.load, PZAPI.ModOptions)
-    end
     local opt = modOptions:getOption(OPTION_SHOW)
     return not (opt and opt:getValue() == false)
 end

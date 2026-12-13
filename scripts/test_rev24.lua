@@ -89,7 +89,6 @@ end
 
 -- PZAPI.ModOptions：同原版的 getOptions／create／addTickBox／getOption／getValue；load 把「ini 裡存的值」套上
 local stored = nil -- ModOptions.ini 裡「顯示 MOD 更新概要」的值（nil＝沒存過）
-local loads = 0
 local function freshModOptions()
     local pages, M = {}, {}
     function M:getOptions(id) return pages[id] end
@@ -105,8 +104,9 @@ local function freshModOptions()
         pages[id] = p
         return p
     end
+    local dots = M:create("Other", "Other Mod"):addTickBox("ZombieDots", "Dots", true)
     function M:load()
-        loads = loads + 1
+        dots.value = false
         local o = pages.MinidoracatUIFor42 and pages.MinidoracatUIFor42.dict.WhatsNewShow
         if o and stored ~= nil then o.value = stored end
     end
@@ -163,6 +163,7 @@ local function session(specs)
     Toast._resetForTests()
     W = quiet(dofile, MOD_FILE)
     for _, spec in ipairs(specs or {}) do W.register(spec) end
+    PZAPI.ModOptions:load() -- 原版 OnGameStart 建立 MainOptions，早於框架的處理器
     for _, fn in ipairs(handlers.OnGameStart) do quiet(fn) end
 end
 
@@ -224,7 +225,10 @@ session({ noteA("1.1.0"), noteB("0.5.0") })
 check(#handlers.OnTick == 1, "有概要要放：掛一個 OnTick")
 frames(4900)
 check(#notes() == 0, "進場 5 秒內不放")
+local dots = pages.Other:getOption("ZombieDots")
+dots.value = true
 frames(300)
+check(dots:getValue() == true, "放出概要時保留其他 MOD 開局後尚未存檔的選項")
 local first = notes()[1]
 check(first ~= nil and first.titleText == TITLE .. "|Alpha|1.1.0" and first.message == "Alpha note"
     and first.holdMs == 10000, "5 秒後放第一則：標題是 MOD 名稱與概要版本、停 10 秒")
@@ -263,10 +267,10 @@ frames(600, false)
 check(#notes() == 1 and #Toast.active == 3 and #Toast.pending == 0, "有空位才放：放進畫面、不排隊")
 
 -- 6. 選項關掉：要跳的只記不跳；之後再打開也不補跳
-stored, loads = false, 0
+stored = false
 session({ noteA("3.0.0") })
 frames(20000)
-check(#notes() == 0 and fileLines()[3] == "ModA=3.0.0" and loads == 1, "選項關掉：不跳、記成看過；ini 只補讀一次")
+check(#Toast.history == 0 and fileLines()[3] == "ModA=3.0.0", "原版載入關閉選項：不跳、記成看過")
 stored = true
 session({ noteA("3.0.0") })
 frames(20000)
