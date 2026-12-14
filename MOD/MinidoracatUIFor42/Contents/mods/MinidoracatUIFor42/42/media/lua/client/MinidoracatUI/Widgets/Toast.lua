@@ -12,7 +12,7 @@
 --
 -- 【位置（rev 21）】自動位置是右上一欄：右緣在原版 moodle 欄與 Dock 預設位置的左邊（columnRight），
 -- 從 STACK_TOP 或速度鈕下緣起往下疊。避開區（rev 12，Toast.setAvoid）與時鐘只會把整欄往下推：
--- 判斷重疊用固定的預留高度 RESERVED_H（三則單行），不用目前則數，所以位置不會因為多一則而跳；
+-- 判斷重疊用預留高度（三則有標題單行在目前字高的高度，stackOrigin 的 reserved），不用目前則數，所以位置不會因為多一則而跳；
 -- 推下去放不下就留在原位（疊在視窗上，通知不吃滑鼠）。rev 20 以前放不下會整疊移到障礙物左邊，
 -- Dock＋右側小地圖時第二則一來就跳到畫面中間。玩家用移動模式（ToastHistory.lua）放過位置後，
 -- 固定在 Toast.anchor、不再避開；錨點在下半部時往上疊。位置存 layout.ini（ISLayoutManager，每種解析度一份）。
@@ -59,12 +59,16 @@ local MAX_PENDING = 5
 local MAX_FIT_UNITS = 512
 local TITLE_LINES = 2 -- rev 19：標題最多兩行
 local MAX_HISTORY = 100 -- rev 21：紀錄只留最近 100 則
-local RESERVED_H = MAX_VISIBLE * HEIGHT + (MAX_VISIBLE - 1) * STACK_GAP -- rev 21：閃避只看三則單行的預留高度
 local MOODLE_EDGE = 10 -- UIManager.java:417 moodle 欄 setX(sw - (10 + width))
 local MOODLE_DEFAULT = 32 -- MoodlesUI 寬＝圖示邊長（MoodlesUI.java:53）；讀不到時用預設選項的 32
 local DOCK_LANE = 12 + 48 -- Dock 預設在 moodle 欄左邊 12px、寬 48（Dock.lua applyDefault）
 local SLIDE_IN = 40 -- 進場從定位點右邊這麼遠滑進來
 local LAYOUT_KEY = "MinidoracatUIToast"
+
+-- 一則有標題、單行訊息的通知在字高 fh 的高（_create 的公式）：字高 <= 20 時是 HEIGHT
+local function slotHeight(fh)
+    return math.max(HEIGHT, 2 * fh + 10 + BOTTOM_PAD)
+end
 
 local FALLBACK = {
     surface = { r = 0, g = 0, b = 0, a = 0.85 },
@@ -130,12 +134,21 @@ local function fitText(text, maximumWidth)
     return best or suffix
 end
 
+-- 換行（LF／CRLF，連同前後空白）攤成一個空白：單行與最後一行用。不攤的話 drawText 把換行後的字疊在同一行上。
+local function flatten(text)
+    if not string.find(text, "\n", 1, true) then return text end
+    text = string.gsub(text, "%s*\r?\n%s*", " ")
+    text = string.gsub(text, "^%s+", "")
+    return text
+end
+
 -- 最多 maxLines 行的換行（rev 5）：前 maxLines-1 行走共用斷行 TextWrap.cut（中日文逐字斷、
--- 拉丁文不切單字、句讀禁則），最後一行超出時交給 fitText 帶省略號。
--- maxLines ≤ 1（或共用斷行缺席）就是原本的單行截字。
+-- 拉丁文不切單字、句讀禁則），最後一行是剩下的全部（換行攤平）、超出時交給 fitText 帶省略號。
+-- 明確換行分段，中間的空行保留、尾端的換行不多一行。maxLines ≤ 1（或共用斷行缺席）是單行截字（換行攤平）。
 local function wrapText(text, maximumWidth, maxLines)
+    text = string.gsub(text, "[\r\n]+$", "")
     if type(maxLines) ~= "number" or maxLines <= 1 or not TextWrap then
-        return { fitText(text, maximumWidth) }
+        return { fitText(flatten(text), maximumWidth) }
     end
     if string.len(text) > MAX_FIT_UNITS * maxLines then
         text = string.sub(text, 1, MAX_FIT_UNITS * maxLines)
@@ -143,12 +156,27 @@ local function wrapText(text, maximumWidth, maxLines)
     local lines = {}
     local rest = text
     while #lines < maxLines - 1 do
-        local line
-        line, rest = TextWrap.cut(rest, maximumWidth, UIFont.NewSmall)
-        lines[#lines + 1] = line
-        if rest == "" then return lines end
+        local nl = string.find(rest, "\n", 1, true)
+        local para = nl and string.sub(rest, 1, nl - 1) or rest
+        if string.sub(para, -1) == "\r" then para = string.sub(para, 1, -2) end
+        if para == "" then
+            lines[#lines + 1] = ""
+        else
+            repeat
+                local line
+                line, para = TextWrap.cut(para, maximumWidth, UIFont.NewSmall)
+                lines[#lines + 1] = line
+            until para == "" or #lines >= maxLines - 1
+        end
+        if para ~= "" then
+            rest = nl and (para .. "\n" .. string.sub(rest, nl + 1)) or para
+        elseif nl then
+            rest = string.sub(rest, nl + 1)
+        else
+            return lines
+        end
     end
-    lines[#lines + 1] = fitText(rest, maximumWidth)
+    lines[#lines + 1] = fitText(flatten(rest), maximumWidth)
     return lines
 end
 
@@ -203,7 +231,8 @@ end
 -- opts: { title=, message=, colors={surface,border,text}, holdMs=, maxLines= }
 -- （rev 5 起 maxLines>1 時訊息自動換行、Toast 隨行數長高；預設 1＝單行截字。
 -- rev 19 起 title 放不下時換成最多兩行，同樣隨行數長高）
--- 或直接傳字串（僅 message、無標題列）。
+-- 或直接傳字串（僅 message、無標題列）。訊息與標題裡的換行（LF／CRLF）：單行時攤成空白；
+-- 多行時照換行分段（空行保留、尾端換行忽略），放不下的剩餘攤平後截字。紀錄存原文。
 -- 回傳 toast 實例；進 pending 或被丟棄時回 nil（兩者都已寫進紀錄）。
 function Toast.show(opts)
     if type(opts) == "string" then
@@ -276,12 +305,12 @@ local function columnRight()
     return getCore():getScreenWidth() - (MOODLE_EDGE + size) - DOCK_LANE - SCREEN_MARGIN
 end
 
--- 矩形與預留區（欄寬 × RESERVED_H）水平、垂直都重疊時，整個預留區放得下就移到它下方；放不下就留原位。
+-- 矩形與預留區（欄寬 × reserved）水平、垂直都重疊時，整個預留區放得下就移到它下方；放不下就留原位。
 -- 只往下：rev 20 以前放不下會整疊移到矩形左邊，小地圖寬時落到畫面中間。
-local function dodgeDown(x, top, width, screenH, ax, ay, aw, ah)
-    if ax < x + width and ax + aw > x and ay < top + RESERVED_H and ay + ah > top then
+local function dodgeDown(x, top, width, screenH, reserved, ax, ay, aw, ah)
+    if ax < x + width and ax + aw > x and ay < top + reserved and ay + ah > top then
         local below = ay + ah + STACK_GAP
-        if below + RESERVED_H <= screenH then
+        if below + reserved <= screenH then
             return math.max(top, below)
         end
     end
@@ -289,15 +318,15 @@ local function dodgeDown(x, top, width, screenH, ax, ay, aw, ah)
 end
 
 -- 一趟：時鐘（有的話）＋每個登記的避開區各比一次。fn 出錯或回非數字＝不避。
-local function dodgeAllDown(x, top, width, screenH, clock)
+local function dodgeAllDown(x, top, width, screenH, reserved, clock)
     if clock then
-        top = dodgeDown(x, top, width, screenH, clock:getX(), clock:getY(), clock:getWidth(), clock:getHeight())
+        top = dodgeDown(x, top, width, screenH, reserved, clock:getX(), clock:getY(), clock:getWidth(), clock:getHeight())
     end
     local list = Toast.avoid
     for i = 1, #list do
         local ok, ax, ay, aw, ah = pcall(list[i].fn)
         if ok and type(ax) == "number" and type(ay) == "number" and type(aw) == "number" and type(ah) == "number" then
-            top = dodgeDown(x, top, width, screenH, ax, ay, aw, ah)
+            top = dodgeDown(x, top, width, screenH, reserved, ax, ay, aw, ah)
         end
     end
     return top
@@ -315,6 +344,8 @@ function Toast.stackOrigin(width)
         return a.x, a.y, a.up
     end
     local screenH = getCore():getScreenHeight()
+    -- 預留三則有標題單行在目前字高的高度：固定用預設字級的 56 時，大字級推到下面以為放得下、第三則超出畫面
+    local reserved = MAX_VISIBLE * slotHeight(getTextManager():getFontHeight(UIFont.NewSmall)) + (MAX_VISIBLE - 1) * STACK_GAP
     local x = math.max(SCREEN_MARGIN, columnRight() - width) -- 窄畫面＋大字級：左緣不出畫面（寬已夾在螢幕寬內）
     local top = stackTop(x, x + width)
     local clock = UIManager and UIManager.getClock and UIManager.getClock()
@@ -322,7 +353,7 @@ function Toast.stackOrigin(width)
         clock = nil
     end
     for _ = 1, #Toast.avoid + 2 do
-        local ntop = dodgeAllDown(x, top, width, screenH, clock)
+        local ntop = dodgeAllDown(x, top, width, screenH, reserved, clock)
         if ntop == top then
             break
         end
@@ -499,8 +530,7 @@ function Toast._create(entry)
     -- 以上最後一行會壓在下框上。沒標題的訊息置中，舊公式到字級 5（38px）都放得下。
     local height = HEIGHT + fontHeight * (#lines - 1)
     if titleLines then
-        local rows = #titleLines + #lines
-        height = fontHeight * rows + math.max(HEIGHT - 2 * fontHeight, 10 + BOTTOM_PAD)
+        height = slotHeight(fontHeight) + fontHeight * (#titleLines + #lines - 2)
     end
     local o = ISPanel.new(Toast, x, STACK_TOP, width, height)
     o.background = false

@@ -1052,11 +1052,27 @@ local function sliderValueAt(slider, x)
     return slider.min + (x - SLIDER_INSET) / slider._trackW * (slider.max - slider.min)
 end
 
+-- 拖曳中所在頂層被藏起來（Toggle UI：ISUIHandler.setVisibleAllUI 逐一 setVisible(false)）就收不到放開：
+-- UIManager.isOverElement 對隱藏頂層回 -1，up／move 都不派（UIManager.java:471-473）；再顯示後子元件的 capture
+-- 還在，move／down 照派給它（UIElement.java:1037-1075、1215-1250）。所以拖曳（dragSlider）與每幀（prerender）
+-- 都以按鍵實況確認（同原版 ISInventoryPane.lua:1890 收 ISMouseDrag）
+local function releaseSlider(slider)
+    if not slider._drag then
+        return false
+    end
+    slider._drag = nil
+    slider:setCapture(false)
+    return true
+end
+
 function Slider:prerender()
     if self.isCollapsed then
         return
     end
     updateTooltip(self)
+    if self._drag and not isMouseButtonDown(0) then
+        releaseSlider(self) -- 再顯示後第一幀就收掉：殘留的 capture 會讓按在滑桿外的點擊也派給它（x < 0 跳到 min）
+    end
     local enabled = self._enabled
     local alpha = enabled and 1 or DISABLED_ALPHA
     local tc = self.theme.colors
@@ -1085,16 +1101,11 @@ local function dragSlider(slider)
     if not slider._drag then
         return false
     end
-    slider:setValue(sliderValueAt(slider, slider:getMouseX()))
-    return true
-end
-
-local function releaseSlider(slider)
-    if not slider._drag then
+    if not isMouseButtonDown(0) then
+        releaseSlider(slider)
         return false
     end
-    slider._drag = nil
-    slider:setCapture(false)
+    slider:setValue(sliderValueAt(slider, slider:getMouseX()))
     return true
 end
 

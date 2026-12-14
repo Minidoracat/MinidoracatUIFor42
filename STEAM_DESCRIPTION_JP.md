@@ -11,8 +11,10 @@ Minidoracat シリーズ共用の[b]前提 UI ライブラリ[/b]です。これ
 
 ✨ [b]更新のお知らせ[/b]：ファミリー MOD の更新後、初めてのプレイ時に右上へあなたの言語で更新内容を 1 回表示し、オプションでオフにもできます。
 
+✨ [b]ウィンドウ操作[/b]：対応するウィンドウは自動で開いても文字入力を妨げません。クリックすると操作できます。
+
 [h2]📦 必要な人[/h2]
-次の MOD が本 MOD を必須アイテム（Required Items）に指定しています。どれかを使うならサブスクライブしてください：
+以下の MOD など、本ライブラリが必須の MOD を使う場合は、一緒にサブスクライブしてください。シングル・マルチ両対応です。
 [list]
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]Minidoracat MiniMap[/url]（MOD Maps、Zones、MOD Compatibility などミニマップのアドオンは MiniMap を通じて間接的に必要）
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]Minidoracat MiniMap - AutoDrive[/url]
@@ -22,7 +24,6 @@ Minidoracat シリーズ共用の[b]前提 UI ライブラリ[/b]です。これ
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3812410742]Minidoracat Vehicle Spawn Control[/url]
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]
 [/list]
-これらを使わない場合は有効にする必要はありません。Build 42.20.1 以降、シングル・マルチ両対応です。
 [list]
 [*] [b]途中追加・削除：[/b]どちらも可能。削除するときは、本 MOD を必要とする MOD も一緒に外してください
 [*] [b]対応言語：[/b]繁體中文、简体中文、English、日本語、한국어、Русский、Español、Português、Türkçe、Français、Polski、Deutsch（翻訳の問題はお知らせください）
@@ -38,6 +39,7 @@ MOD リストでは[b]依存するすべての MOD より前[/b]に配置して�
 
 [h2]🔗 Minidoracat の MOD 一覧[/h2]
 すべての MOD を[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat 全シリーズ コレクション[/url]にまとめています。必要なものを選んでサブスクライブしてください。
+作者のサーバー：[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Minidoracat B42 PVE サーバー MOD コレクション[/url]（台湾ホスト・PVE 専用）。
 
 [h2]💬 フィードバック＆コミュニティ[/h2]
 [list]

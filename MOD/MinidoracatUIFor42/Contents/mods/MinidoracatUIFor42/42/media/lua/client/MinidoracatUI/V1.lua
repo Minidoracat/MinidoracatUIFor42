@@ -794,7 +794,7 @@ end
 
 MinidoracatUI = MinidoracatUI or {}
 MinidoracatUI.v1 = {
-    VERSION = "0.23.1",
+    VERSION = "0.24.0",
     API_MAJOR = 1,
     -- rev 1：首發（Theme／Skin／FloatButton／Toast／VirtualList）
     -- rev 2：Icons（8 個共用單色圖示）——純 additive，rev 1 的呼叫面一字未動
@@ -867,7 +867,8 @@ MinidoracatUI.v1 = {
     -- rev 31：Dialog 的框寬放得下按鈕列（opts.width 變成最小寬、夾在畫面寬內，畫面寬放不下就上下疊）、沒給 width 時
     --         預設寬跟字高放大；danger 框的手把預設焦點在「取消」（Widgets/Window.lua，dialogFit；不帶新欄位也生效）；
     --         NavList 列尾鎖頭 items[i].lock（Widgets/NavList.lua，navListLock）
-    API_REVISION = 31,
+    -- rev 32：可縮放視窗動態調整下限、選用被動開窗（Widgets/Window.lua，windowMinSize、windowPassive）
+    API_REVISION = 32,
     CAPABILITIES = {
         theme = true,
         skin = true,
@@ -923,6 +924,8 @@ MinidoracatUI.v1 = {
         navListChoice = false,    -- rev 30：NavList 的列尾分段選擇（Widgets/NavList.lua，與 navList 同檔）
         dialogFit = false,        -- rev 31：Dialog 框寬放得下按鈕、danger 框手把預設在取消（Widgets/Window.lua，與 dialog 同檔）
         navListLock = false,      -- rev 31：NavList 列尾鎖頭 items[i].lock（Widgets/NavList.lua，與 navList 同檔）
+        windowMinSize = false,    -- rev 32：Window:setMinSize
+        windowPassive = false,    -- rev 32：Window.new 的 opts.passive（需要 Focus）
     },
     Theme = Theme,
     Skin = Skin,

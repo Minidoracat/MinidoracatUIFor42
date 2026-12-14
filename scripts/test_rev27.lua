@@ -267,6 +267,7 @@ D.unregister("x")
 
 -- ---------- 閒置時不透明度：ini 存了 50% ----------
 ini.dockOpacity = 3
+PZAPI.ModOptions:load() -- 原版 MainOptions
 local drawArgs
 local e1, e2, e3 = spec("e1", 1), spec("e2", 2), spec("e3", 3)
 e1.isActive = function() return true end
@@ -283,7 +284,7 @@ local h = handleOf(p)
 ctx.setMouse(0, 0)
 local fillA, borderA = frame(p)
 check(loads == 1 and near(fillA, 0.8 * 0.5) and near(borderA, 0.5),
-    "ini 存了 50%：建立時讀一次；游標不在工具列上，底與框都乘 0.5")
+    "原版已載入 50%：建立時不重讀；游標不在工具列上，底與框都乘 0.5")
 local b1, b2, b3 = button(p, "e1"), button(p, "e2"), button(p, "e3")
 clearDraws(b1)
 b1:prerender()

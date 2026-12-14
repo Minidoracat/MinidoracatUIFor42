@@ -21,7 +21,8 @@
 --     不讀捲動狀態。沒有子元件（不用 cell）。state＝重用的同一張表 { picked, hover, index }，consumer 不得
 --     留著。drawTile 以 pcall 傳參呼叫，出錯只少那格內容。chrome 乘 theme.alpha。
 --   提示：滑鼠下的格子換了（含 setItems）才問一次 tooltip（pcall；不是字串或空字串＝沒有），走 Controls 的
---     rev 17 controlTooltips 同一條路（借原版 ISButton:updateTooltip），位置改在那格卡片下方；滑鼠離開或
+--     rev 17 controlTooltips 同一條路（借原版 ISButton:updateTooltip），位置改在那格卡片下方（放不下改放
+--     上方、左右夾在螢幕內）；滑鼠離開或
 --     那格沒有提示時收掉。
 --   滑鼠：點卡片＝游標移到那格＋onPick；點空隙不動；滾輪一次捲一列；右側捲軸（UI.VirtualList 的）。
 --   焦點（Focus 選用，本檔不 require）：整個元件是一個 `_focusKind="button"` 目標。左右＝前／後一格（跨列）；
@@ -154,9 +155,11 @@ end
 
 -- 滑鼠下的格子換了才問 consumer（pcall 傳參）；顯示與收掉借原版 ISButton:updateTooltip（同 Controls 的
 -- rev 17 tooltip：只讀 isMouseOver／joypadFocused／tooltip／tooltipUI），再把提示框移到那格卡片下方——
--- 原版放在整個元件下緣，方格很高時離游標太遠。只在有提示或還掛著 ISToolTip 時呼叫。
+-- 原版放在整個元件下緣，方格很高時離游標太遠。下方放不下改放卡片上方、左右夾在螢幕內（同 Controls 的 itemTip；
+-- 擁有者不是 isButton，ISToolTip:render 照 desired 放、不再挪，ISToolTip.lua:74-96）。只在有提示或還掛著 ISToolTip 時呼叫。
 local function updateTip(grid, hover)
-    if hover ~= grid._tipIndex then
+    local changed = hover ~= grid._tipIndex
+    if changed then
         grid._tipIndex = hover
         local text, fn = nil, grid._tipFn
         if fn ~= nil and hover ~= nil then
@@ -173,9 +176,19 @@ local function updateTip(grid, hover)
     ISButton.updateTooltip(grid)
     if TextWrap then TextWrap.fixTooltip(grid) end -- 中日文提示斷好行（TextWrap.lua）
     local tip = grid.tooltipUI
-    if tip ~= nil and hover ~= nil and grid.tooltip ~= nil and tip.setDesiredPosition then
+    if tip ~= nil and hover ~= nil and grid.tooltip ~= nil and tip:getIsVisible() then
+        if changed or tip.height == 0 then
+            -- 剛建的寬高是 0、換格後是上一格文字的排版，要到它自己的 prerender 才重排；先排好，這一幀就夾得對
+            tip:doLayout()
+        end
         local _, y, _, h = cardRect(grid, hover)
-        tip:setDesiredPosition(getMouseX(), grid:getAbsoluteY() + y + h + TIP_GAP)
+        local core = getCore()
+        local top = grid:getAbsoluteY() + y
+        local tipY = top + h + TIP_GAP
+        if tipY + tip.height > core:getScreenHeight() then
+            tipY = math.max(0, top - TIP_GAP - tip.height)
+        end
+        tip:setDesiredPosition(math.max(0, math.min(getMouseX(), core:getScreenWidth() - tip.width)), tipY)
     end
 end
 

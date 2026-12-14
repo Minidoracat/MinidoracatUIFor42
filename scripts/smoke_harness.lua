@@ -530,7 +530,11 @@ function ISPanel.new(class, x, y, w, h)
     o.wantMouseEvents = true
     return o
 end
-function ISPanel:initialise() end
+local nextElementID = 1
+function ISPanel:initialise()
+    self.ID = nextElementID
+    nextElementID = nextElementID + 1
+end
 function ISPanel:setX(x) self.x = x end
 function ISPanel:setY(y) self.y = y end
 function ISPanel:getX() return self.x end
@@ -1086,7 +1090,7 @@ function ISTextEntryBox:setClearButton(b) self._clearButton = b end
 print("情境九：rev 7 載入自檢（facade 缺席／原生基底缺席／缺 Controls 時旗標維持 false）")
 -- ============================================================
 do
-    check(UI.API_REVISION == 31, "API_REVISION 進到 31")
+    check(UI.API_REVISION >= 32, "API_REVISION 至少 32")
     check(UI.CAPABILITIES.controls == false and UI.CAPABILITIES.window == false
         and UI.CAPABILITIES.dialog == false and UI.CAPABILITIES.colorPicker == false
         and UI.CAPABILITIES.slider == false and UI.CAPABILITIES.focus == false
@@ -1106,8 +1110,9 @@ do
         and UI.CAPABILITIES.itemPickerMulti == false and UI.CAPABILITIES.dialogModeless == false
         and UI.CAPABILITIES.textFieldSync == false and UI.CAPABILITIES.navListTip == false
         and UI.CAPABILITIES.tabsItemTooltip == false and UI.CAPABILITIES.navListChoice == false
+        and UI.CAPABILITIES.windowMinSize == false and UI.CAPABILITIES.windowPassive == false
         and UI.CAPABILITIES.dialogFit == false and UI.CAPABILITIES.textWrap == true,
-        "rev 7～18、20～26、28、30、31 能力在模組檔載入前誠實標 false（textWrap 隨 Toast require 的 TextWrap 已掛上）")
+        "rev 7～18、20～26、28、30～32 能力在模組檔載入前誠實標 false（textWrap 隨 Toast require 的 TextWrap 已掛上）")
 
     local saved = MinidoracatUI
     MinidoracatUI = nil
@@ -1511,12 +1516,15 @@ do
 
     -- 拖 R 滑桿：track 內縮 6、寬 186-12-36=138；按在最左＝0，拖到最右＝255，拖出界仍 255
     local r = sl[1]
+    local oldMouseDown = isMouseButtonDown
+    isMouseButtonDown = function(button) return button == 0 end
     r:onMouseDown(6, 10)
     mouseX = r.x + 6 + 138
     r:onMouseMove(0, 0)
     mouseX = r.x + 900
     r:onMouseMoveOutside(0, 0)
     r:onMouseUpOutside(0, 0)
+    isMouseButtonDown = oldMouseDown
     tick()
     check(#changes == 3 and nearly(changes[2].color.r, 0) and nearly(changes[3].color.r, 1)
         and texts() == "255,51,51,#FF3333" and r.captured == false,
@@ -1603,6 +1611,8 @@ do
     check(#events == 4 and events[4].v == 200 and #captures == 2 and captures[1] == true and captures[2] == false,
         "點 track 跳值只回呼一次；按下 setCapture(true)、放開 setCapture(false)")
 
+    local oldMouseDown = isMouseButtonDown
+    isMouseButtonDown = function(button) return button == 0 end
     s:onMouseDown(6, 10)
     mouseX = s.x + 6 + 71
     s:onMouseMove(0, 0)
@@ -1611,8 +1621,10 @@ do
     mouseX = s.x + 900
     s:onMouseMoveOutside(0, 0)
     local capturedWhileOutside = s.captured
+    isMouseButtonDown = function() return false end
     s:onMouseUpOutside(0, 0)
     s:onMouseMove(0, 0)
+    isMouseButtonDown = oldMouseDown
     check(#events == 7 and events[5].v == 50 and events[6].v == 125 and events[7].v == 200
         and capturedWhileOutside == true and #captures == 4 and captures[4] == false,
         "拖曳：每次值變回呼一次、同格不回呼；出界仍收 move、放開後 capture 成對解除且不再跟隨")
@@ -2135,7 +2147,8 @@ end
   scripts/test_rev15.lua、scripts/test_rev16.lua、scripts/test_rev17.lua、scripts/test_rev18.lua、scripts/test_rev19.lua、
   scripts/test_rev20.lua、scripts/test_rev21.lua、scripts/test_rev21_dock.lua、scripts/test_rev22.lua、scripts/test_rev23.lua、
   scripts/test_rev24.lua、scripts/test_rev25.lua、scripts/test_rev26.lua、scripts/test_rev27.lua、scripts/test_rev28.lua、
-  scripts/test_rev29.lua、scripts/test_rev30.lua、scripts/test_rev31.lua 與 scripts/test_tooltip.lua；檔案不存在記一筆失敗（各切片都已落地）。
+  scripts/test_rev29.lua、scripts/test_rev30.lua、scripts/test_rev31.lua、scripts/test_rev32.lua、scripts/test_tooltip.lua、
+  scripts/test_slider_drag.lua 與 scripts/test_focus_edges.lua；檔案不存在記一筆失敗（各切片都已落地）。
   檔案寫法：
       local ctx = ...
       local check, UI = ctx.check, ctx.UI
@@ -2200,7 +2213,8 @@ local sliceCtx = {
 local sliceAssertions = 0
 for _, slice in ipairs({ "rev11_date", "rev11_table", "rev11_filter", "rev11_itempicker", "rev11_autocomplete", "rev12", "wrap",
     "rev13_dock", "rev14", "rev14_dropdown", "rev15", "rev16", "rev17", "rev18", "rev19", "rev20", "rev21", "rev21_dock",
-    "rev22", "rev23", "rev24", "rev25", "rev26", "rev27", "rev28", "rev29", "rev30", "rev31", "tooltip" }) do
+    "rev22", "rev23", "rev24", "rev25", "rev26", "rev27", "rev28", "rev29", "rev30", "rev31", "rev32", "tooltip",
+    "slider_drag", "focus_edges" }) do
     local path = "scripts/test_" .. slice .. ".lua"
     local fh = io.open(path, "rb")
     if not fh then

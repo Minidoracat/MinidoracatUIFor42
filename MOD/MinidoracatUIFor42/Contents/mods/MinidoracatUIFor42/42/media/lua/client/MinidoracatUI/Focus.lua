@@ -299,6 +299,7 @@ end
 -- nativeRoot＝持有那個輸入框的 root：Core.currentTextEntryBox 全遊戲只有一個，所以這份記帳是全域的；
 -- 兩個 root 每幀都 render 時只有擁有者能重設它（否則另一個會在玩家打字時又把佇列清一次）。
 local wasOurs, handoff, firstQueue, rootPressKey, nativeRoot = false, false, nil, nil, nil
+local pressRoot
 local function beginHandoff()
     if handoff then return end
     handoff, firstQueue = true, nil
@@ -428,7 +429,7 @@ end
 local function forget()
     st.index, st.sub = 0, 0
     st.control, st.kind, st.label, st.focusable, st.copyAll, st.frame = nil, nil, nil, nil, nil, nil
-    st.captionSide, st.revealed = nil, nil
+    st.captionSide, st.revealed, st.passive, st.stickTarget = nil, nil, nil, nil
 end
 
 -- 引擎實際在跟哪個輸入框說話：勾子為持有文字焦點的輸入框觸發，常常不是焦點框留下的那個（玩家直接
@@ -502,22 +503,33 @@ local function land(root, list, index, fromEnd)
     Focus.root = root
     Focus.activeRoot = root
     st.index, st.sub, st.control = index, sub, subs[sub]
+    st.passive = nil
     remember(desc)
-    if st.kind == "entry" and not joyActing then focusEntry(root, st.control) end
+    if root._awaitingInput then
+        root._awaitingInput = nil -- 空閒 Tab 只亮框，不進入編輯
+    elseif st.kind == "entry" and not joyActing then
+        focusEntry(root, st.control)
+    end
     return true
 end
 
 -- 另一個 root 接手前記住這個 root 的焦點框；回來後的第一次 Tab／手把輸入回到開啟它的控制項（詳情、
 -- 確認框、外觀視窗關掉後不用從第一個目標重走，同瀏覽器對話框關閉後焦點回到觸發者）。
+local parkedRoot
 local function park()
-    local root = Focus.root
-    if root ~= nil and st.control ~= nil then root._focusResume = st.control end
+    local root, control = Focus.root, st.control
+    Focus.clear()
+    if root and control then
+        root._focusResume = control
+        parkedRoot = root
+    end
 end
 
 local function resume(root)
     local c = root._focusResume
     if c == nil then return false end
     root._focusResume = nil
+    if parkedRoot == root then parkedRoot = nil end
     return Focus.focusControl(c, true) -- 控制項已不在畫面上就照常從頭走
 end
 
@@ -559,6 +571,7 @@ local function moveInGroup(root, delta)
     while i < 1 do i = i + count end
     while i > count do i = i - count end
     st.sub, st.control = i, subs[i]
+    st.passive = nil
     st.ring = true
     return true
 end
@@ -567,6 +580,7 @@ end
 
 local function listKey(root, key)
     local list = st.control
+    if list.setSelectedIndex == nil then return false end
     local rows = list.items
     local count = 0
     if type(rows) == "table" then count = #rows end
@@ -606,16 +620,15 @@ end
 
 -- 原生輸入框（UITextBox2）每幀把捲動位置吸到整行（UITextBox2.java:466-470，行高 :431、getInset :547）：
 -- 比的是它會停在哪一格，否則捲到底之後每按一次都「設了又被吸回」，看起來一直有動
-local function settled(c, y)
+local function nativeLine(c)
     local jo = c.javaObject
-    if jo == nil or instanceof == nil or not instanceof(jo, "UITextBox2") then return y end
+    if jo == nil or instanceof == nil or not instanceof(jo, "UITextBox2") then return nil end
     local lh = getTextManager():getFontFromEnum(c.font or UIFont.Small):getLineHeight()
-    if lh <= 0 then return y end
-    return -math.floor((jo:getInset() - y) / lh) * lh
+    if lh > 0 then return lh end
 end
 
 -- 回 true＝位置真的動了；沒有捲動空間或已經在那一端回 false（手把上下鍵這時移到上／下一個目標，同清單到邊）
-local function scrollBy(c, delta)
+local function scrollBy(c, delta, lh)
     if c.setScrollOffset and c.maxScrollOffset then
         local maxOffset = c:maxScrollOffset()
         if maxOffset <= 0 then return false end
@@ -638,7 +651,10 @@ local function scrollBy(c, delta)
         if y > 0 then y = 0 end
         if y < -room then y = -room end
         c:setYScroll(y)
-        return settled(c, c:getYScroll() or 0) ~= settled(c, before)
+        local after = c:getYScroll() or 0
+        if not lh then return after ~= before end
+        local inset = c.javaObject:getInset()
+        return math.floor((inset - after) / lh) ~= math.floor((inset - before) / lh)
     end
     return false
 end
@@ -669,7 +685,8 @@ end
 
 -- 捲動鍵（上下一行、PgUp／PgDn 一頁、Home／End 到兩端）捲 c；c 不能捲或已在那一端回 false
 local function scrollKey(c, key)
-    local line = math.max(16, getTextManager():getFontHeight(UIFont.Small) + 4)
+    local lh = nativeLine(c)
+    local line = lh or math.max(16, getTextManager():getFontHeight(UIFont.Small) + 4)
     local page = math.max(line, (c.height or 0) - line)
     local delta
     if key == Keyboard.KEY_UP then delta = -line
@@ -679,7 +696,7 @@ local function scrollKey(c, key)
     elseif key == Keyboard.KEY_HOME then delta = "top"
     elseif key == Keyboard.KEY_END then delta = "bottom"
     else return false end
-    return scrollBy(c, delta)
+    return scrollBy(c, delta, lh)
 end
 
 -- 唯讀文字與捲動內容：在這裡捲動與複製，永不交給引擎文字焦點（唯讀框會拿走鍵盤卻什麼都不處理）
@@ -770,7 +787,9 @@ function Focus.focusControl(control, showRing)
                 releaseFocus()
                 Focus.root = root
                 Focus.activeRoot = root
+                if root._awaitingInput then root._awaitingInput = nil end
                 st.index, st.sub, st.control = i, j, control
+                st.passive, st.revealed = nil, nil
                 remember(desc)
                 st.ring = showRing ~= false
                 if st.kind == "entry" and not joyActing then focusEntry(root, control) end
@@ -831,6 +850,7 @@ function Focus.invalidate(window)
         forget()
         Focus.step(root, 1)
         st.ring = ring
+        if st.native == nil and scrollParent(st.frame or st.control) then st.passive = st.control end
         return
     end
     if found == 0 then
@@ -842,7 +862,11 @@ function Focus.invalidate(window)
     if changed then releaseFocus() end
     st.sub, st.control = found, subs[found]
     remember(desc)
-    if changed and st.kind == "entry" and not joyActing then focusEntry(root, st.control) end
+    if changed then
+        if st.kind == "entry" and not joyActing then focusEntry(root, st.control) end
+        -- 被動替補不捲走頁面錨點；已接手文字輸入的欄位必須讓玩家看得見。
+        st.passive = st.native == nil and scrollParent(st.frame or st.control) and st.control or nil
+    end
 end
 
 -- 冷路徑：滑鼠聚焦可能還沒觸發輸入框回呼、甚至還沒 render。只動失去焦點的視窗的子孫，不碰別的 MOD 的輸入框
@@ -856,6 +880,7 @@ end
 -- 視窗隱藏、收合、切頁、失去權限：不留焦點框，也不讓任何輸入框繼續持有引擎鍵盤
 function Focus.clear(root)
     if root ~= nil then root._focusResume = nil end -- 關掉或失去鍵盤的視窗不留舊位置
+    if root == nil or parkedRoot == root then parkedRoot = nil end
     if root ~= nil and Focus.root ~= nil and root ~= Focus.root then return end
     local owner = root or Focus.root or Focus.activeRoot or nativeRoot
     if owner then Focus.blurInputs(owner) end
@@ -873,7 +898,8 @@ end
 -- 被帶到前景的視窗擁有下一次 Tab
 function Focus.onFocus(root)
     root:bringToTop()
-    if Focus.activeRoot ~= root then park(); Focus.clear() end
+    if root._awaitingInput then root._awaitingInput = nil end
+    if Focus.activeRoot ~= root then park() end
     Focus.activeRoot = root
     st.ring = false
 end
@@ -882,7 +908,7 @@ end
 -- release 改由 GameKeyboard 取樣的按住狀態觀察（見 render）。
 function Focus.close(root)
     if root._focusCloseKey ~= nil then return end
-    if rootPressKey ~= nil and Focus.root == root then root._focusCloseKey = rootPressKey
+    if rootPressKey ~= nil and (pressRoot == root or Focus.root == root) then root._focusCloseKey = rootPressKey
     else root:setVisible(false) end
 end
 
@@ -901,8 +927,13 @@ local function validate(root)
         Focus.clear(root)
         return false
     end
-    if usable(st.control) and listed(list, st.control) then return false end
-    Focus.invalidate(root)
+    if usable(st.control) and listed(list, st.control) then
+        if not st.ring or st.passive ~= st.control then return false end
+        -- 還沒畫給玩家看過的替補，第一次 Enter／A 只捲到它，不能啟動。
+    else
+        Focus.invalidate(root)
+    end
+    st.passive, st.revealed = nil, nil
     return true
 end
 
@@ -963,6 +994,21 @@ local function handle(root, key)
 end
 
 function Focus.onKeyPress(root, key)
+    if root and root._awaitingInput then
+        if key ~= Keyboard.KEY_TAB or not ready(root) or ready(Focus.activeRoot) then return end
+        -- 確認框或工具列剛退場，下一次 Tab 應先還給原來的按鈕。
+        if parkedRoot ~= root and ready(parkedRoot) and parkedRoot._focusResume then return end
+        local core = getCore()
+        if core.isDoingTextEntry and core:isDoingTextEntry() then return end
+        local modal = UIManager and UIManager.getModal and UIManager.getModal()
+        if modal and modal:isVisible() then return end
+        -- 只有找到可操作的落點才接手；空窗讓下一層繼續試。
+        if Focus.step(root, shiftDown() and -1 or 1) then
+            startHold(key)
+            Focus.eat(key)
+        end
+        return
+    end
     if not ready(root) or not ownsInput(root) then return end
     startHold(key)
     if st.native ~= nil and nativeFocused(st.native) then return end
@@ -972,9 +1018,9 @@ function Focus.onKeyPress(root, key)
         Focus.eat(key)
         return
     end
-    rootPressKey = key
+    rootPressKey, pressRoot = key, root
     local handled = handle(root, key)
-    rootPressKey = nil
+    rootPressKey, pressRoot = nil, nil
     if handled then st.ring = true; Focus.eat(key) end
 end
 
@@ -1042,6 +1088,7 @@ end
 -- 沒有 keyboardTargets 的元件（例如 root 開的 popup，自己處理 onJoypad*）只借走手把焦點，
 -- 不動焦點框與作用中的 root；同樣以 releaseJoypad 歸還。
 function Focus.takeJoypad(root, playerNum)
+    if root.isCollapsed == true then return false end
     playerNum = playerNum or 0
     if getJoypadData == nil or setJoypadFocus == nil then return false end
     local data = getJoypadData(playerNum)
@@ -1051,8 +1098,9 @@ function Focus.takeJoypad(root, playerNum)
         setJoypadFocus(playerNum, root) -- 推 prevfocus 鏈（JoyPadSetup.lua:546-569）
     end
     root._focusJoyPlayer = playerNum
+    if root._awaitingInput then root._awaitingInput = nil end
     if root.keyboardTargets == nil then return true end
-    if Focus.activeRoot ~= root then park(); Focus.clear() end
+    if Focus.activeRoot ~= root then park() end
     Focus.activeRoot = root
     joyActing = true
     if Focus.root ~= root or st.control == nil then Focus.step(root, 1) end
@@ -1064,7 +1112,7 @@ end
 -- 還原對象要此刻真的在畫面上（原生 isReallyVisible：自己與祖先可見、仍掛著、頂層在 UIManager，
 -- UIElement.java:1798-1805）；只看自己的 visible 旗標，會把手把還給隱藏視窗裡的子元件
 local function stillThere(el)
-    if type(el) ~= "table" or el.javaObject == nil then return false end
+    if type(el) ~= "table" or el.javaObject == nil or el.isCollapsed == true then return false end
     if el.isReallyVisible ~= nil then return el:isReallyVisible() == true end
     return el.getIsVisible ~= nil and el:getIsVisible() == true
 end
@@ -1090,6 +1138,7 @@ function Focus.releaseJoypad(root)
     if p == nil then return end
     local saved = root._focusJoyRestore
     root._focusJoyPlayer, root._focusJoyRestore = nil, nil
+    if Focus.root == root then st.stickTarget = nil end
     local data = getJoypadData and getJoypadData(p) or nil
     if data == nil then return end
     local back = stillThere(saved) and saved or nil
@@ -1098,6 +1147,12 @@ function Focus.releaseJoypad(root)
         osk.prevFocus, osk.textEntryBox = back, nil
         pcall(osk.hide, osk)
     elseif data.focus ~= root then
+        -- 浮層還開著時父窗先退場：把歸還對象交給浮層，不動目前持有者。
+        local child = data.focus
+        if type(child) == "table" and child._focusJoyPlayer == p and child._focusJoyRestore == root then
+            child._focusJoyRestore = saved
+            if data.prevfocus == root then data.prevfocus, data.prevprevfocus = saved, nil end
+        end
         return
     end
     data.focus = back
@@ -1325,14 +1380,25 @@ end
 local STICK_DEAD = 0.75
 local STICK_SPEED = 20 -- 每 33.3ms 的像素
 local function stick(root, target)
+    local previous = st.stickTarget
+    st.stickTarget = nil
     if target == nil or getJoypadAimingAxisY == nil or not Focus.holdsJoypad(root) then return end
     local data = getJoypadData(root._focusJoyPlayer)
     if data == nil or UIManager == nil or UIManager.getMillisSinceLastRender == nil then return end
     local axis = getJoypadAimingAxisY(data.id)
-    if axis > STICK_DEAD or axis < -STICK_DEAD then
-        local step = STICK_SPEED * UIManager.getMillisSinceLastRender() / 33.3
-        scrollBy(target, axis > 0 and step or -step)
+    if math.abs(axis) <= STICK_DEAD then return end
+    local step = STICK_SPEED * UIManager.getMillisSinceLastRender() / 33.3
+    local lh = nativeLine(target)
+    if lh then
+        -- 原生框每幀吸附：累滿整行才送，換目標、回中或反向都從零開始。
+        if previous == target and st.stickDown == (axis > 0) then step = step + st.stickRest end
+        st.stickTarget, st.stickDown = target, axis > 0
+        local pixels = math.floor(step / lh) * lh
+        st.stickRest = step - pixels
+        if pixels == 0 then return end
+        step = pixels
     end
+    scrollBy(target, axis > 0 and step or -step, lh)
 end
 
 -- 由 owner 的 render 呼叫：子元件已畫完（UIElement.java:1626-1630），框畫在它標示的控制項上面。
@@ -1373,7 +1439,7 @@ function Focus.render(el, theme)
     local f = st.frame
     if not usable(f) then f = c end
     local panel = scrollParent(f)
-    if st.revealed ~= f then
+    if st.revealed ~= f and st.passive ~= c then
         -- rev 16：焦點換到捲動容器裡的控制項（或焦點框剛亮起）：捲進可視區，外層容器也一樣；滑鼠滾輪之後不搶回
         st.revealed = f
         local p = panel
@@ -1397,6 +1463,7 @@ function Focus.render(el, theme)
         local top = panel:getAbsoluteY() - el:getAbsoluteY()
         if y + h <= top or y >= top + panel.height then return end
     end
+    st.passive, st.revealed = nil, f
     Focus.drawRing(el, x, y, w, h, theme)
     Focus.drawCaption(el, x, y, w, h, liveLabel(c, f) or captionOf(c, st.label), theme, st.captionSide)
 end

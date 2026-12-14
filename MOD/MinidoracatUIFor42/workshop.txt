@@ -14,8 +14,10 @@ description=✨ [b]Settings protection[/b]: when the game wipes mod settings (fo
 description=
 description=✨ [b]Update notes[/b]: after a family mod updates, a short note in your language appears once at the top right, and you can turn it off in the options.
 description=
+description=✨ [b]Window controls[/b]: in mods that opt in, windows can open without interrupting your typing. Click inside to use them.
+description=
 description=[h2]📦 Who needs it[/h2]
-description=These mods list it under Required Items — subscribe if you use any of them:
+description=Subscribe if you use any of these mods or another mod that lists this library under Required Items. Works in singleplayer and multiplayer.
 description=[list]
 description=[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]Minidoracat MiniMap[/url] (its add-ons such as MOD Maps, Zones and MOD Compatibility need it indirectly through MiniMap)
 description=[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]Minidoracat MiniMap - AutoDrive[/url]
@@ -25,7 +27,6 @@ description=[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3801
 description=[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3812410742]Minidoracat Vehicle Spawn Control[/url]
 description=[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]
 description=[/list]
-description=If you use none of them, you don't need to enable it. Supports Build 42.20.1 or later, singleplayer and multiplayer.
 description=[list]
 description=[*] [b]Add/remove mid-save:[/b] safe either way; when removing it, also remove every mod that requires it
 description=[*] [b]Languages:[/b] 繁體中文, 简体中文, English, 日本語, 한국어, Русский, Español, Português, Türkçe, Français, Polski, Deutsch (please report any translation issues)
@@ -41,6 +42,7 @@ description=🛠️ [b]For mod developers:[/b] theme palettes, rounded skins, sh
 description=
 description=[h2]🔗 More Minidoracat mods[/h2]
 description=All my mods are in the [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat Mods for B42 collection[/url] — pick what you need.
+description=Author's server: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Minidoracat B42 PVE Server mod collection[/url] (hosted in Taiwan, pure PVE).
 description=
 description=[h2]💬 Feedback & community[/h2]
 description=[list]

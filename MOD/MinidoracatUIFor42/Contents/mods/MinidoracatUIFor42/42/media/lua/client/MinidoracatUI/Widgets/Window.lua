@@ -134,6 +134,24 @@ local function clampToScreen(win)
     if y ~= win:getY() then win:setY(y) end
 end
 
+local function validMinimum(value)
+    return value == nil or (type(value) == "number" and value > 0 and value % 1 == 0)
+end
+
+function Window:setMinSize(width, height)
+    if not self.resizable or (width == nil and height == nil)
+            or not validMinimum(width) or not validMinimum(height) then
+        return false
+    end
+    self.minWidth = width or self.minWidth
+    self.minHeight = height or self.minHeight
+    if self.width < self.minWidth or self.height < self.minHeight then
+        applySize(self, self.width, self.height)
+        clampToScreen(self)
+    end
+    return true
+end
+
 function Window:titleBarHeight()
     return self._titleH
 end
@@ -319,10 +337,17 @@ function Window:keyboardTargets()
 end
 
 function Window:onKeyPress(key) if Focus then Focus.onKeyPress(self, key) end end
-function Window:onKeyRepeat(key) if Focus then Focus.onKeyRepeat(self, key) end end
-function Window:onKeyRelease(key) if Focus then Focus.onKeyRelease(self, key) end end
-function Window:isKeyConsumed(key) return Focus ~= nil and Focus.isKeyConsumed(self, key) end
-function Window:onFocus() if Focus then Focus.onFocus(self) end end
+function Window:onKeyRepeat(key) if Focus and not self._awaitingInput then Focus.onKeyRepeat(self, key) end end
+function Window:onKeyRelease(key) if Focus and not self._awaitingInput then Focus.onKeyRelease(self, key) end end
+-- 被動時連共用帳本都不讀，否則上層會截斷原視窗的連發與放開。
+function Window:isKeyConsumed(key)
+    return not self._awaitingInput and Focus ~= nil and Focus.isKeyConsumed(self, key)
+end
+function Window:onFocus(x, y)
+    -- 引擎先派這裡，再派子元件；使用端也可能不帶座標直接呼叫。
+    if self._awaitingInput and x ~= nil and y ~= nil and inClose(self, x, y) then return end
+    if Focus then Focus.onFocus(self) end
+end
 
 function Window:onJoypadDown(button, joypadData) if Focus then Focus.onJoypadDown(self, button, joypadData) end end
 function Window:onJoypadDirUp(joypadData) if Focus then Focus.onJoypadDir(self, "up", joypadData) end end
@@ -354,6 +379,14 @@ end
 -- 顯示／加入 UIManager 時成為作用中的 root（下一次 Tab 屬於它），玩家用手把就接手手把焦點；
 -- 隱藏時還原原本的手把焦點並收掉焦點框與輸入框的文字焦點
 local function onShown(win)
+    if win._passive then
+        -- 原版隱藏全介面不經 Lua setVisible，顯示時也要清掉自己的舊焦點。
+        if Focus.root == win then Focus.clear(win) end
+        if win._focusJoyPlayer ~= nil then Focus.releaseJoypad(win) end
+        win._awaitingInput = true
+        if Focus.activeRoot == win then Focus.activeRoot = nil end
+        return
+    end
     if Focus then
         Focus.onFocus(win)
         Focus.takeJoypad(win, 0)
@@ -368,7 +401,7 @@ function Window:setVisible(visible)
     end
     if visible then
         onShown(self)
-    elseif Focus then
+    elseif Focus and not self._awaitingInput then
         Focus.releaseJoypad(self)
         Focus.clear(self)
     end
@@ -393,14 +426,15 @@ function Window:SaveLayout(name, layout)
 end
 
 function Window:RestoreLayout(name, layout)
+    -- 原版 setX/Y 會用當下的寬高夾住位置，還原較小的視窗時先套尺寸。
+    local width, height = tonumber(layout.width), tonumber(layout.height)
+    if self.resizable and width and height then
+        applySize(self, width, height)
+    end
     local x, y = tonumber(layout.x), tonumber(layout.y)
     if x and y then
         self:setX(x)
         self:setY(y)
-    end
-    local width, height = tonumber(layout.width), tonumber(layout.height)
-    if self.resizable and width and height then
-        applySize(self, width, height)
     end
     clampToScreen(self)
 end
@@ -433,9 +467,12 @@ local function newWindow(class, opts)
     o._fontH = fontH
     o._titleH = math.max(24, fontH + 10)
     if Focus then
+        if opts.passive == true then o._passive, o._awaitingInput = true, true end
         o:setWantKeyEvents(true) -- 只有 top-level 會收到 key 事件（UIManager.java:1435-1466）
     end
     o:initialise()
+    -- Toggle UI 用型別與 name 比對；同型視窗沒名字會把已關閉的另一扇窗顯示出來。
+    o.name = o.ID
     return o
 end
 
@@ -448,6 +485,8 @@ end
 
 UI.Window = Window
 UI.CAPABILITIES.window = true
+UI.CAPABILITIES.windowMinSize = true
+UI.CAPABILITIES.windowPassive = Focus ~= nil
 UI.CAPABILITIES.opaqueWindow = true -- rev 18：Window.new／Dialog.show 的 opts.opaque
 
 -- ============================================================

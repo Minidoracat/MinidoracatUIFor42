@@ -173,18 +173,68 @@ p.btnDone:forceClick()
 check(Toast.anchor ~= nil and Toast.anchor.x == 1920 - 505, "完成：存下的位置就是範例框的位置")
 ctx.setMouse(0, 0)
 
--- ---------- 紀錄視窗：時間欄保留寬照最寬的時間字串（"59 minutes ago" 140px＋內距 10＋間距 8） ----------
+-- ---------- 字高 38、1280x720：明確換行不疊字（2026-12-14 重現：one LF two 畫成一行、兩段疊字） ----------
+screenW, screenH, fontH = 1280, 720, 38
+Toast._resetForTests()
+local lf = Toast.show({ title = "T", message = "one\ntwo" })
+check(#lf.lines == 1 and lf.lines[1] == "one two" and lf.height == 92,
+    "單行訊息含換行：攤成一行 one two、高 92（字高 38 有標題單行）")
+local crlf = Toast.show({ title = "T", message = "one\r\n\r\ntwo\r\n", maxLines = 3 })
+check(#crlf.lines == 3 and crlf.lines[1] == "one" and crlf.lines[2] == "" and crlf.lines[3] == "two"
+    and crlf.height == 92 + 38 * 2, "多行訊息 CRLF：照換行分段、中間空行保留、尾端換行不多一行，高度算三行")
+
+-- ---------- 避開區預留高度照字高：字高 38 推下去放不下就留原位（2026-12-14 重現：y488/588/688、末端 780 超出 720） ----------
+local function avoidStack()
+    Toast._resetForTests()
+    Toast.setAvoid("win", function() return 500, 0, 780, 480 end)
+    local s1, s2, s3 = Toast.show({ title = "A", message = "a" }), Toast.show({ title = "B", message = "b" }),
+        Toast.show({ title = "C", message = "c" })
+    settle(s1, s2, s3)
+    return s1, s2, s3
+end
+local s1, s2, s3 = avoidStack()
+check(s1.y == 60 and s2.y == 160 and s3.y == 260 and s3.y + s3.height == 352,
+    "字高 38、720 高：480＋三則有標題單行 292 放不下，留在原位疊在視窗上（y 60／160／260，末端 352 在畫面內）")
+screenH = 1080
+s1, s2, s3 = avoidStack()
+check(s1.y == 488 and s3.y == 688 and s3.y + s3.height == 780, "字高 38、1080 高：放得下，照舊整欄推到視窗下方")
+screenH, fontH = 720, 16
+s1, s2, s3 = avoidStack()
+check(s1.y == 488 and s3.y + s3.height <= 720, "預設字級（16）、720 高：預留高度同舊的 184，照舊推到視窗下方")
+Toast._resetForTests()
+screenW, screenH = 1920, 1080
+
+-- ---------- 紀錄視窗：時間欄保留寬照最寬的時間字串（"59 minutes ago" 140px＋內距 10＋間距 8）；
+-- 來源名稱第一行在時間左邊，其餘往下用整列寬換行、不截字（2026-12-14 重現：更新概要截成 What's new in B...） ----------
 fontH = 12
 Toast._resetForTests()
-Toast.show({ title = string.rep("S", 40), message = "m" })
+local WN = "What's new in Build Anything for Project Zomboid 42.22.2-0.23.1"
+local LONGWORD = string.rep("S", 30) .. " 0.23.1"
+Toast.show({ title = WN, message = "m" })
+Toast.show({ title = "", message = "m" })
+Toast.show({ title = LONGWORD, message = "m" })
 H.toggle()
 local win = H._windowForTests()
 win.status:prerender()
-local row = win._rows[1]
+local longRow, blank, word = win._rows[3], win._rows[2], win._rows[1]
 local textX = 10 + 3 + 8
-check(win._timeReserve == 158 and row.timeReserve == 158
-    and string.len(row.titleText) * 10 <= row.width - textX - 158,
-    "時間欄保留寬 158（比固定的 96 寬）：來源名稱截在它左邊，不和右側時間重疊")
+local rows, inFull = { longRow.titleText }, true
+for i = 1, longRow.titleRows do
+    rows[#rows + 1] = longRow.titleLines[i]
+    if string.len(longRow.titleLines[i]) * 10 > longRow.width - textX - 10 then inFull = false end
+end
+check(win._timeReserve == 158 and longRow.timeReserve == 158
+    and string.len(longRow.titleText) * 10 <= longRow.width - textX - 158 and longRow.titleRows >= 1 and inFull
+    and table.concat(rows, " ") == WN and longRow.height == 6 * 2 + 12 * (1 + longRow.titleRows + #longRow.lines),
+    "時間欄保留寬 158：來源名稱第一行在它左邊，其餘用整列寬往下換行，版本號完整、列高算進去")
+longRow.texts = {}
+longRow:prerender()
+local last = longRow.texts[#longRow.texts]
+check(last.text == "m" and last.y == 6 + 12 * (1 + longRow.titleRows), "訊息畫在來源名稱最後一行下面")
+check(blank.titleText == nil and blank.titleRows == 0 and blank.height == 6 * 2 + 12 * 2, "空標題：列高同以前（時間一列＋訊息）")
+check(word.titleText == nil and word.titleRows == 2 and word.titleLines[1] == string.rep("S", 30)
+    and word.titleLines[2] == "0.23.1",
+    "第一個字比時間左邊寬：第一列只放時間，名稱從下一列起用整列寬換行（不硬切成一字一行）")
 
 -- ---------- 還原 ----------
 H._resetForTests()

@@ -2,7 +2,7 @@
 --
 -- 紀錄本身在 Toast.lua（Toast.history，show() 時就寫入，排不進佇列的也記）；本檔只負責看紀錄與改位置：
 --   * 紀錄視窗：UI.Window＋UI.ScrollPanel，最新的在最上面。每列：左側色條（通知的 border 色）、來源（title）
---     與相對時間一行，下面是完整訊息（UI.Text.wrap 換行、不截字）。開著時每幀只比 Toast.historyCount 與清單寬，
+--     與相對時間一行（來源放不下就往下換行、續行用整列寬，不截字），下面是完整訊息（UI.Text.wrap 換行、不截字）。開著時每幀只比 Toast.historyCount 與清單寬，
 --     變了才重排（列物件重用，不每次新建）。相對時間每分鐘重算一次字串。
 --   * 移動模式（Placer）：全螢幕半透明底＋可拖的範例框（一則單行通知的大小，寬照 Toast.currentWidth()）＋「完成／恢復預設位置／取消」。
 --     拖曳照 Dock：setCapture＋4px 門檻。範例框是 UI.Focus 的目標：方向鍵每次 NUDGE（Shift 每次 1px）、
@@ -29,7 +29,10 @@ if not UI.Window then pcall(require, "MinidoracatUI/Widgets/Window") end
 if not UI.ScrollPanel then pcall(require, "MinidoracatUI/Widgets/ScrollPanel") end
 if not UI.Button then pcall(require, "MinidoracatUI/Widgets/Controls") end
 if not UI.Dock then pcall(require, "MinidoracatUI/Widgets/Dock") end
-if not (UI.Toast and UI.Window and UI.ScrollPanel and UI.Button and UI.Text and UI.Text.wrap and UI.Text.fit) then
+-- 來源名稱第一行要比整列窄（右側留給時間）：直接用 TextWrap.cut 切第一行（Text.wrap 就是它掛的，有 wrap 就拿得到）
+local wrapOK, TextWrap = pcall(require, "MinidoracatUI/TextWrap")
+if not (UI.Toast and UI.Window and UI.ScrollPanel and UI.Button and UI.Text and UI.Text.wrap
+    and wrapOK and type(TextWrap) == "table" and TextWrap.cut) then
     return
 end
 
@@ -57,11 +60,10 @@ local win = nil      -- 紀錄視窗（第一次打開時才建）
 local current = nil  -- 開著的移動模式
 
 -- ---------- 玩家選項：Dock 入口顯示（選項 → MODS，預設勾選；寫法同 DevProfiler Launcher.lua） ----------
--- 頁面要在檔案載入時登記（MODS 分頁只在當下已有資料時建立）；ini 原版只在選項畫面建立時讀回，
--- 這裡第一次用到時自己補讀一次。沒有值或讀不到一律當顯示。同一個 ID 之後可以放框架的其他選項。
+-- 檔案載入時登記，原版建立 MainOptions 時就會讀回。重讀 ini 會覆蓋其他 MOD 還沒存的值。
 
 local modOptions = nil
-local showEntry, optionsLoaded = true, false
+local showEntry = nil -- nil 尚未讀取，false 是玩家關閉入口
 
 local function createOptions()
     local M = PZAPI.ModOptions
@@ -84,12 +86,7 @@ end
 
 -- Dock 的 isAvailable 走這裡：讀過之後只回快取布林，不配置
 local function syncShowEntry()
-    if optionsLoaded then return showEntry end
-    optionsLoaded = true
-    if modOptions then
-        pcall(PZAPI.ModOptions.load, PZAPI.ModOptions)
-        readShowEntry()
-    end
+    if showEntry == nil then readShowEntry() end
     return showEntry
 end
 
@@ -99,7 +96,6 @@ if modOptions then
     local previousApply = modOptions.apply
     function modOptions:apply()
         if previousApply then previousApply(self) end
-        optionsLoaded = true
         readShowEntry()
         if UI.Dock and UI.Dock.refresh then UI.Dock.refresh() end
     end
@@ -127,15 +123,37 @@ local function newRow(w)
     return r
 end
 
--- 換綁一筆紀錄（重排時才跑）：完整訊息依列寬換行，來源名稱放不下才截字
+-- 來源名稱 → 第一行（時間左邊，寬 firstW）、其餘（從下一列起用整列寬換行）。第一個字就比 firstW 寬時第一行留空、
+-- 整個名稱從下一列起：大字級時間欄佔掉大半列寬，硬切會把第一個字拆成一字一行。中日文連寫整段算一個字，同樣往下放。
+local function splitTitle(title, firstW, font)
+    local nl = string.find(title, "\n", 1, true)
+    local para = nl and string.sub(title, 1, nl - 1) or title
+    if getTextManager():MeasureStringX(font, string.match(para, "^%S*")) > firstW then
+        return "", title
+    end
+    local first, rest = TextWrap.cut(para, firstW, font)
+    if nl then rest = rest == "" and string.sub(title, nl + 1) or rest .. "\n" .. string.sub(title, nl + 1) end
+    return first, rest
+end
+
+-- 換綁一筆紀錄（重排時才跑）：完整訊息與來源名稱都依列寬換行、不截字（更新概要的版本號在名稱最後）
 local function bindRow(r, e, width)
     r.entry = e
     r.bucket = nil
     r:setWidth(width)
     local textX = PAD + BAR_W + GAP
-    r.lines = Text.wrap(e.message, width - textX - PAD, r.font)
-    r.titleText = e.title and Text.fit(e.title, width - textX - r.timeReserve, r.font) or nil
-    r:setHeight(ROW_PAD * 2 + r.fontH * (1 + #r.lines))
+    local fullW = width - textX - PAD
+    r.lines = Text.wrap(string.gsub(e.message, "\r\n", "\n"), fullW, r.font)
+    r.titleText, r.titleLines, r.titleRows = nil, nil, 0
+    if e.title then
+        local first, rest = splitTitle(string.gsub(e.title, "\r\n", "\n"), width - textX - r.timeReserve, r.font)
+        r.titleText = first ~= "" and first or nil
+        if rest ~= "" then
+            r.titleLines = Text.wrap(rest, fullW, r.font)
+            r.titleRows = #r.titleLines
+        end
+    end
+    r:setHeight(ROW_PAD * 2 + r.fontH * (1 + r.titleRows + #r.lines))
 end
 
 function Row:prerender()
@@ -158,9 +176,13 @@ function Row:prerender()
         self:drawText(self.titleText, textX, ROW_PAD, muted.r, muted.g, muted.b, muted.a, self.font)
     end
     self:drawText(self.timeText, self.width - PAD - self.timeW, ROW_PAD, muted.r, muted.g, muted.b, muted.a, self.font)
+    local n = self.titleRows
+    for i = 1, n do
+        self:drawText(self.titleLines[i], textX, ROW_PAD + self.fontH * i, muted.r, muted.g, muted.b, muted.a, self.font)
+    end
     local t = c.text
     for i = 1, #self.lines do
-        self:drawText(self.lines[i], textX, ROW_PAD + self.fontH * i, t.r, t.g, t.b, t.a, self.font)
+        self:drawText(self.lines[i], textX, ROW_PAD + self.fontH * (n + i), t.r, t.g, t.b, t.a, self.font)
     end
 end
 
@@ -604,7 +626,7 @@ end
 -- 只給測試用：丟掉視窗與移動模式的參照、重讀選項；取目前的視窗與移動模式
 function History._resetForTests()
     win, current = nil, nil
-    optionsLoaded, showEntry = false, true
+    showEntry = nil
 end
 function History._windowForTests() return win end
 function History._placerForTests() return current end

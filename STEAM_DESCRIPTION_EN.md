@@ -11,8 +11,10 @@ A [b]required UI library[/b] shared by Minidoracat mods. It [b]adds no gameplay 
 
 ✨ [b]Update notes[/b]: after a family mod updates, a short note in your language appears once at the top right, and you can turn it off in the options.
 
+✨ [b]Window controls[/b]: in mods that opt in, windows can open without interrupting your typing. Click inside to use them.
+
 [h2]📦 Who needs it[/h2]
-These mods list it under Required Items — subscribe if you use any of them:
+Subscribe if you use any of these mods or another mod that lists this library under Required Items. Works in singleplayer and multiplayer.
 [list]
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]Minidoracat MiniMap[/url] (its add-ons such as MOD Maps, Zones and MOD Compatibility need it indirectly through MiniMap)
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]Minidoracat MiniMap - AutoDrive[/url]
@@ -22,7 +24,6 @@ These mods list it under Required Items — subscribe if you use any of them:
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3812410742]Minidoracat Vehicle Spawn Control[/url]
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]
 [/list]
-If you use none of them, you don't need to enable it. Supports Build 42.20.1 or later, singleplayer and multiplayer.
 [list]
 [*] [b]Add/remove mid-save:[/b] safe either way; when removing it, also remove every mod that requires it
 [*] [b]Languages:[/b] 繁體中文, 简体中文, English, 日本語, 한국어, Русский, Español, Português, Türkçe, Français, Polski, Deutsch (please report any translation issues)
@@ -38,6 +39,7 @@ This page only covers the library itself. If a map doesn't show, a feature misbe
 
 [h2]🔗 More Minidoracat mods[/h2]
 All my mods are in the [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat Mods for B42 collection[/url] — pick what you need.
+Author's server: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Minidoracat B42 PVE Server mod collection[/url] (hosted in Taiwan, pure PVE).
 
 [h2]💬 Feedback & community[/h2]
 [list]
