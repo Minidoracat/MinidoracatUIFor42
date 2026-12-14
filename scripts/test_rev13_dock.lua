@@ -560,6 +560,31 @@ if not p.collapsed then -- 前段存下的收合狀態已在 OnGameStart 讀回
     h:onMouseDown(1, 1)
     h:onMouseUp(1, 1)
 end
+-- Dock 在視窗前面，比沒有焦點框的視窗先收到放開。遊戲只在放開沒被 UI 消耗時切換暫停。
+do
+    local win = UI.Window.new{ width = 300, height = 160, title = "History" }
+    function win:onEscape() F.close(self); return true end
+    win:addToUIManager()
+    local key = K.KEY_ESCAPE
+    local function event(name)
+        p[name](p, key)
+        if p:isKeyConsumed(key) then return true end
+        if not win:getIsVisible() then return false end
+        win[name](win, key)
+        return win:isKeyConsumed(key)
+    end
+    local paused = false
+    for i = 1, 3 do
+        ctx.held[key] = true
+        local used = event("onKeyPress")
+        ctx.held[key] = nil
+        if not event("onKeyRelease") then paused = not paused end
+        if win:getIsVisible() then win:render() end
+        ok(not win:getIsVisible() and used == (i == 1) and paused == (i == 2),
+            "Dock 在前、無焦點框：三次 Esc 依序關窗、暫停、回遊戲 #" .. i)
+    end
+    win:close()
+end
 local writesBefore = writes
 local tabC, tabR = ctx.press(p, K.KEY_TAB)
 ok(p.collapsed and p.wantKeyEvents == true and not tabC and not tabR and F.root ~= p,
@@ -687,4 +712,4 @@ ISPanel.drawTextureScaled, ISPanel.drawTextureAllPoint = keep.drawTextureScaled,
 ISPanel.drawTextureScaledUniform, SandboxVars = keep.drawTextureScaledUniform, keep.SandboxVars
 K.KEY_PERIOD, ISUIHandler, CoopCharacterCreation = keep.KEY_PERIOD, keep.ISUIHandler, keep.CoopCharacterCreation
 
-return 81
+return 84

@@ -28,9 +28,14 @@ ISToolTip = { GetFont = function() return tipFont end }
 
 -- 忠於 ISButton.lua:316-346：hover 或手把焦點時建提示框、每幀把 tooltip 原文寫進 description
 local keepUpdate = ISButton.updateTooltip
+local Tip = {}
+Tip.__index = Tip
+function Tip:getIsVisible() return self.owner:isMouseOver() or self.owner.joypadFocused end
+function Tip:setDesiredPosition(x, y) self.desiredX, self.desiredY = x, y end
 function ISButton.updateTooltip(el)
     if (el:isMouseOver() or el.joypadFocused) and el.tooltip then
-        el.tooltipUI = el.tooltipUI or { backgroundColor = { r = 0, g = 0, b = 0, a = 0 } }
+        el.tooltipUI = el.tooltipUI or setmetatable({ owner = el, width = 0, height = 0,
+            backgroundColor = { r = 0, g = 0, b = 0, a = 0 } }, Tip)
         el.tooltipUI.maxLineWidth = string.find(el.tooltip, "\n", 1, true) and 1000 or 300
         el.tooltipUI.description = el.tooltip
     end
@@ -56,6 +61,11 @@ local function split(desc)
         parts[#parts + 1] = string.sub(desc, start, i - 1)
         start = j + 1
     end
+end
+function Tip:doLayout()
+    local parts = split(self.description)
+    self.width, self.height = 0, #parts * 12
+    for _, line in ipairs(parts) do self.width = math.max(self.width, width(line)) end
 end
 local function wrappedOK(desc, original, minLines)
     local parts = split(desc)
@@ -153,6 +163,8 @@ chBtn._mouseOver = true
 chBtn:prerender()
 check(wrappedOK(dd.tooltipUI.description, JP, 4) and wrappedOK(tg.tooltipUI.description, CH, 4)
     and wrappedOK(chBtn.tooltipUI.description, CH, 4), "Dropdown、TileGrid 與 Button 的說明同樣斷好行")
+check(tg.tooltipUI.width <= LIMIT and tg.tooltipUI.height >= 48 and tg.tooltipUI.desiredY >= 80,
+    "TileGrid 首幀定位使用已斷行的中文說明尺寸")
 
 -- 不透明視窗（rev 18 opts.opaque）裡的說明框也不透明；一般視窗照原版透明底
 local solid = UI.Window.new{ width = 300, height = 200, title = "W", opaque = true }
@@ -195,4 +207,4 @@ TW.lines = keepLines
 ISToolTip = keepToolTip
 getTextManager = keepTextManager
 
-return 15
+return 16

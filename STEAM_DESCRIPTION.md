@@ -11,8 +11,10 @@ Minidoracat 系列 MOD 共用的[b]前置介面函式庫[/b]。本身[b]不新�
 
 ✨ [b]更新重點[/b]：家族 MOD 更新後第一次進遊戲，右上角會用你的語言跳一則更新重點，可在選項關掉。
 
+✨ [b]視窗操作[/b]：支援的視窗自動開啟時不打斷輸入，點入就能操作。
+
 [h2]📦 誰需要安裝[/h2]
-下列 MOD 把本 MOD 列為必要項目（Required Items），有用到其中任何一個就要訂閱：
+使用下列 MOD 或其他標明需要本函式庫的 MOD 時，請一併訂閱。支援單機與多人。
 [list]
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]Minidoracat MiniMap[/url]（MOD Maps、Zones、MOD Compatibility 等小地圖附加包透過它間接需要）
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]Minidoracat MiniMap - AutoDrive[/url]
@@ -22,7 +24,6 @@ Minidoracat 系列 MOD 共用的[b]前置介面函式庫[/b]。本身[b]不新�
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3812410742]Minidoracat Vehicle Spawn Control[/url]
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]
 [/list]
-沒有用到這些 MOD 時不需要啟用。支援 Build 42.20.1 以上，單機與多人皆可。
 [list]
 [*] [b]中途加入／移除：[/b]都可以；移除時，需要本 MOD 的其他 MOD 也要一起移除
 [*] [b]介面語言：[/b]繁體中文、简体中文、English、日本語、한국어、Русский、Español、Português、Türkçe、Français、Polski、Deutsch（翻譯有問題請回報）
@@ -38,6 +39,7 @@ MOD 清單中排在[b]所有依賴它的 MOD 之前[/b]。多人伺服器與客�
 
 [h2]🔗 Minidoracat 全系列[/h2]
 其他作品都在[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat 全系列收藏[/url]，依需求自選訂閱。
+作者的伺服器：[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Minidoracat B42 PVE 伺服器 MOD 合集[/url]（台灣主機、純 PVE）。
 
 [h2]💬 回報與交流[/h2]
 [list]

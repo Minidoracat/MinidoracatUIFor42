@@ -55,6 +55,20 @@ ctx.advance(300)
 a:prerender()
 b:prerender()
 check(b.y == a.y + a.height + 8, "下一則接在兩行標題那則的實際高度下面")
+
+-- 明確換行（2026-12-14）：單行攤平、多行分段且守住 maxLines，剩下的攤平進最後一行、放不下帶省略號
+Toast._resetForTests()
+check(Toast.show("x\r\ny").message == "x y", "單行（預設 maxLines）訊息含 CRLF：攤成一行")
+local capped = Toast.show({ message = "a\nb\nc d", maxLines = 2 })
+check(#capped.lines == 2 and capped.lines[1] == "a" and capped.lines[2] == "b c d", "段數比 maxLines 多：剩下的攤平進最後一行")
+local cut = Toast.show({ message = "a\n" .. string.rep("Z", 60), maxLines = 2 })
+check(#cut.lines == 2 and string.sub(cut.lines[2], -3) == "..." and string.len(cut.lines[2]) * 10 <= 284,
+    "最後一行放不下：帶省略號")
+Toast._resetForTests()
+check(Toast.show("  alpha").message == "  alpha", "一般單行訊息保留前置空白")
+local tl = Toast.show({ title = "T1\nT2", message = "m" })
+check(#tl.titleLines == 2 and tl.titleLines[1] == "T1" and tl.titleLines[2] == "T2" and tl.height == 56 + tl.fontHeight,
+    "標題含換行：分成兩行、高度多一行")
 Toast._resetForTests()
 
 return n

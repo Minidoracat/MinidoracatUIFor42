@@ -244,8 +244,8 @@ local r1, r2, r3 = win._rows[1], win._rows[2], win._rows[3]
 check(r1.entry.message == "third" and r2.entry.message == wide and r3.entry.message == "first"
     and not win.empty:getIsVisible(), "最新的在最上面")
 check(#r2.lines >= 2 and not string.find(table.concat(r2.lines, ""), "...", 1, true)
-    and r2.height == 6 * 2 + 12 * (1 + #r2.lines) and r2.y == r1.height and r3.y == r1.height + r2.height,
-    "長訊息換成多行、不截字，列高跟著行數，列依序往下排")
+    and r2.height == 6 * 2 + 12 * (1 + r2.titleRows + #r2.lines) and r2.y == r1.height and r3.y == r1.height + r2.height,
+    "長訊息換成多行、不截字，列高跟著行數（含來源名稱換下去的行），列依序往下排")
 r1:prerender()
 r3:prerender()
 check(r1.timeText == "[IGUI_MinidoracatUI_History_JustNow]" and r3.timeText == "[IGUI_MinidoracatUI_History_MinutesAgo]",

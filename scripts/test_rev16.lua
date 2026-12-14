@@ -349,6 +349,61 @@ check(list:getYScroll() == 0, "Home 捲回容器頂端")
 ctx.press(win, K.KEY_END)
 check(list:getYScroll() == -(list:getScrollHeight() - list.height), "End 捲到容器底端")
 
+-- 切頁後同位置的替補落在錨點外：不能蓋掉跳轉，也不能啟動玩家看不到的控制項。
+do
+    local clicked = 0
+    local original = items[3].forceClick
+    items[3].forceClick = function() clicked = clicked + 1 end
+    local function replace(y)
+        items[2]:setVisible(true)
+        F.focusControl(items[2], true)
+        frame()
+        items[2]:setVisible(false)
+        F.invalidate(win)
+        list:setYScroll(y)
+        frame()
+    end
+    replace(-150)
+    check(F.focused() == items[3] and list:getYScroll() == -150, "切頁替補保留頁面指定的錨點")
+    ctx.press(win, K.KEY_RETURN)
+    frame()
+    check(clicked == 0 and list:getYScroll() > -150, "第一次 Enter 只顯示看不到的替補")
+    ctx.press(win, K.KEY_RETURN)
+    check(clicked == 1, "替補顯示後才啟動")
+    replace(-150)
+    F.onJoypadDown(win, Joypad.AButton)
+    frame()
+    check(clicked == 1 and list:getYScroll() > -150, "手把 A 也先顯示替補，不盲按")
+    replace(-150)
+    F.refocus(items[3])
+    frame()
+    check(list:getYScroll() > -150, "明確 refocus 同一個替補時照舊捲到目標")
+    replace(0)
+    ctx.press(win, K.KEY_RETURN)
+    check(clicked == 2, "原本就在畫面內的替補不必多按一次")
+    items[3].forceClick = original
+    items[2]:setVisible(true)
+end
+
+do
+    local field = UI.TextField.new{ x = 0, y = 61, width = 170 }
+    list:addChild(field)
+    items[3]:setVisible(false)
+    F.focusControl(items[2], true)
+    frame()
+    items[2]:setVisible(false)
+    F.invalidate(win)
+    list:setYScroll(-150)
+    frame()
+    local y = field:getAbsoluteY() - list:getAbsoluteY()
+    check(field._entry:isFocused() and y >= 0 and y + field.height <= list.height,
+        "替補已接手原生文字輸入：欄位必須捲進可視區，不能在畫面外打字")
+    F.clear(win)
+    items[2]:setVisible(true)
+    items[3]:setVisible(true)
+    list:removeChild(field)
+end
+
 -- 空容器（只有說明文字）＝ scroll 目標
 local notes = SP.new{ x = 10, y = 170, width = 200, height = 20 }
 notes:createChildren()
@@ -434,6 +489,57 @@ check(F.focused() == nextBtn and presses == 8 and reader:getYScroll() == -133,
 F.focusControl(body, true)
 local endConsumed = ctx.press(w2, K.KEY_END)
 check(endConsumed and F.focused() == body and body.scrollOffset == 30, "scroll 目標到底：鍵盤 End 消耗、焦點不動")
+-- 框內字型大於 Small，原生無框 inset 2。逐幀重現 UITextBox2 的整行吸附。
+local large = keepTM()
+large.getFontHeight = function() return 38 end
+large.getFontFromEnum = function() return large end
+large.getLineHeight = function() return 52 end
+getTextManager = function() return large end
+reader.javaObject.getInset = function() return 2 end
+reader:setScrollHeight(728)
+F.focusControl(reader, true)
+reader:setYScroll(0)
+local function snap()
+    reader:setYScroll(-math.floor((2 - reader:getYScroll()) / 52) * 52)
+end
+F.onJoypadDir(w2, "down")
+snap()
+check(F.focused() == reader and reader:getYScroll() == -52, "無框大字：第一步向下確實捲一行")
+F.onJoypadDir(w2, "up")
+snap()
+check(F.focused() == reader and reader:getYScroll() == 0, "無框大字：回頂仍在文字框")
+F.onJoypadDir(w2, "up")
+check(F.focused() == body, "無框大字：回頂再按一次才跳焦")
+do
+    local ax, uim = getJoypadAimingAxisY, UIManager
+    local y, interval = 1, 0
+    getJoypadAimingAxisY = function() return y end
+    UIManager = { getMillisSinceLastRender = function() return interval end }
+    ctx.joy[1] = { id = 3 }
+    F.takeJoypad(w2, 0)
+    F.focusControl(reader, true)
+    local function tilt(dir, frames)
+        y = dir
+        for i = 1, frames do w2:render(); snap() end
+    end
+    for _, fps in ipairs({ 60, 120 }) do
+        interval = 1000 / fps
+        tilt(0, 1)
+        reader:setYScroll(0)
+        tilt(1, fps)
+        check(reader:getYScroll() == -572 and F.focused() == reader, "右搖桿連推一秒：" .. fps .. "fps 都過 11 整行")
+        tilt(-1, fps / 15)
+        check(reader:getYScroll() == -572, "換向清餘距，不帶入上一方向的位移")
+        tilt(0, 1)
+        tilt(-1, fps / 15)
+        check(reader:getYScroll() == -572, "回中清餘距")
+        tilt(-1, fps)
+        check(reader:getYScroll() == 0 and F.focused() == reader, "右搖桿回頂不跳焦")
+    end
+    F.releaseJoypad(w2)
+    ctx.joy[1] = nil
+    getJoypadAimingAxisY, UIManager = ax, uim
+end
 w2:setVisible(false)
 getTextManager, instanceof = keepTM, keepInstanceof
 

@@ -273,7 +273,8 @@ tg:prerender()
 tg:prerender()
 check(asks == 1 and tg.tooltip == "Item4" and tg.tooltipPasses == 3, "滑鼠停在格上：只問一次，每幀走原版 updateTooltip")
 local placed = nil
-tg.tooltipUI = { setDesiredPosition = function(_, x, y) placed = { x = x, y = y } end }
+tg.tooltipUI = { width = 100, height = 40, getIsVisible = function() return true end,
+    setDesiredPosition = function(_, x, y) placed = { x = x, y = y } end }
 tg:prerender()
 check(placed ~= nil and placed.x == 50 and placed.y == 80 + 2 + 76 + 8, "提示框放在那格卡片下方 8px、游標的 x")
 ctx.setMouse(109 * 2 + 50, 40) -- 第 3 格：沒有提示
@@ -291,6 +292,82 @@ tg:prerender()
 tg:setItems({ { name = "Fresh" } })
 tg:prerender()
 check(asks == 4 and tg.tooltip == "Fresh", "setItems 後同一格重問（內容換了）")
+
+-- ---------- 提示夾在螢幕內 ----------
+-- 忠於 ISButton.lua:316-346：有提示時建 ISToolTip（寬高 0，ISToolTip.lua:354-355）、顯示中只換 description、
+-- desired＝游標 x 與元件下緣 +8；doLayout 依 description 排版（ISToolTip.lua:124-175）。擁有者不是 isButton，
+-- render 照 desired 放、不再挪（ISToolTip.lua:74-96），所以畫面上的框＝desired＋排版後的寬高
+local SIZES = { Short = { 120, 40 }, Long = { 280, 90 } }
+local Tip = {}
+Tip.__index = Tip
+function Tip:setOwner(o) self.owner = o end
+function Tip:setVisible(v) self.visible = v end
+function Tip:getIsVisible() return self.visible end
+function Tip:setAlwaysOnTop() end
+function Tip:addToUIManager() end
+function Tip:removeFromUIManager() end
+function Tip:setDesiredPosition(x, y) self.desiredX, self.desiredY = x, y end
+function Tip:doLayout()
+    local s = SIZES[self.description]
+    self.width, self.height = s[1], s[2]
+end
+local keepUpdate = ISButton.updateTooltip
+function ISButton.updateTooltip(el)
+    if (el:isMouseOver() or el.joypadFocused) and el.tooltip then
+        if not el.tooltipUI then
+            el.tooltipUI = setmetatable({ width = 0, height = 0, visible = false }, Tip)
+        end
+        local tip = el.tooltipUI
+        tip:setVisible(true)
+        tip.description = el.tooltip
+        tip:setDesiredPosition(getMouseX(), el:getAbsoluteY() + el:getHeight() + 8)
+    elseif el.tooltipUI and el.tooltipUI:getIsVisible() then
+        el.tooltipUI:setVisible(false)
+    end
+end
+local function edgeGrid(y)
+    local eg = UI.TileGrid.new{ x = 1580, y = y, width = 340, height = 200, tileW = 100, tileH = 80,
+        tooltip = function(_, item) return item.name end }
+    eg:setItems({ { name = "Short" }, { name = "Short" }, { name = "Short" }, { name = "Short" }, { name = "Long" } })
+    eg._mouseOver = true
+    return eg
+end
+local function inScreen(tip)
+    return tip.desiredX >= 0 and tip.desiredY >= 0 and tip.desiredX + tip.width <= 1920 and tip.desiredY + tip.height <= 1080
+end
+-- 右下角的格（Builder 方格靠螢幕邊）：第 5 格卡片在螢幕 y 962..1038，下方 1046 起放不下 90 高
+local eg = edgeGrid(880)
+ctx.setMouse(1740, 1000)
+eg:prerender()
+local et = eg.tooltipUI
+check(et.desiredX == 1920 - 280 and et.desiredY == 962 - 8 - 90 and inScreen(et),
+    "第一幀（剛建的提示框寬高 0）：先排版，下方放不下改放卡片上方、右緣夾回螢幕內")
+-- 第 4、5 格卡片在螢幕 y 942..1018：短提示下方放得下、長提示放不下
+local cg = edgeGrid(860)
+ctx.setMouse(1640, 980)
+cg:prerender()
+local ct = cg.tooltipUI
+check(ct.desiredX == 1640 and ct.desiredY == 1018 + 8 and inScreen(ct), "下方與右側都放得下：照原位（卡片下方 8px、游標 x）")
+ctx.setMouse(1760, 980)
+cg:prerender()
+check(ct.description == "Long" and ct.desiredX == 1920 - 280 and ct.desiredY == 942 - 8 - 90 and inScreen(ct),
+    "換到長提示的格：照新文字的寬高重排再夾（不沿用上一格的排版）")
+ctx.setMouse(1640, 980)
+cg:prerender()
+check(ct.desiredX == 1640 and ct.desiredY == 1018 + 8 and ct.height == 40, "換回短提示的格：回到下方")
+-- 零配置：提示顯示中每幀（不換格）不配置；harness 的 getCore／getTextManager 每次建新 table，量測期間換成同一份
+local noop = function() end
+cg.drawRect, cg.drawRectBorder = noop, noop
+ctx.setMouse(1760, 980)
+cg:prerender()
+local keepTM, keepCore = getTextManager, getCore
+local tm, core = keepTM(), keepCore()
+getTextManager = function() return tm end
+getCore = function() return core end
+local tipGrew = ctx.allocGrowth(function() cg:prerender() end)
+getTextManager, getCore = keepTM, keepCore
+check(tipGrew == 0 and ct.desiredY == 942 - 8 - 90, "提示顯示中 prerender（夾螢幕）50 輪不配置記憶體")
+ISButton.updateTooltip = keepUpdate
 
 -- ---------- 焦點說明 ----------
 local lg = UI.TileGrid.new{ width = 340, height = 200, tileW = 100, tileH = 80, target = T, label = "Items",
