@@ -1,4 +1,6 @@
 -- Internal: only the vanilla options file is shared. All other names belong to this UI mod.
+-- Needs 42.23 GameFile.MOD_OPTIONS and getModStorage(); without them every read is a failure and nothing is written.
+-- ModStorage itself falls back to the old Zomboid/Lua copy of a private file (ModStorage.java existingFile).
 local Files = { MAIN = "ModOptions.ini", MISSING = {} }
 
 -- The Java bridge returns one nil at EOF, but zero results on a read exception.
@@ -43,10 +45,6 @@ local function read(name)
         if exists == false then return Files.MISSING end
         if exists ~= true then return nil end
         reader = storage:reader(name)
-    -- compat-4222: 穩定後刪舊 reader 與 cacheFileExists，保留 GameFile 和 UI 私檔分流。
-    else
-        reader = getFileReader(name, false)
-        if not reader and cacheFileExists(name) == false then return Files.MISSING end
     end
     if not reader then return nil end
     local ok, lines = pcall(readAll, reader)
@@ -82,9 +80,6 @@ local function replace(name, lines)
     elseif getModStorage ~= nil then
         if name == Files.MAIN then return false end
         writer = getModStorage():writer(name)
-    -- compat-4222: 穩定後刪舊 writer，保留 GameFile 和 UI 私檔分流。
-    else
-        writer = getFileWriter(name, true, false)
     end
     if not writer then return false end
     pcall(emit, writer, lines)

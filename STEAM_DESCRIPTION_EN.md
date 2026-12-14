@@ -14,7 +14,7 @@ A [b]required UI library[/b] shared by Minidoracat mods. It [b]adds no gameplay 
 ✨ [b]Window controls[/b]: in mods that opt in, windows can open without interrupting your typing. Click inside to use them.
 
 [h2]📦 Who needs it[/h2]
-Subscribe if you use any of these mods or another mod that lists this library under Required Items. Works in singleplayer and multiplayer.
+Subscribe if you use any of these mods or another mod that lists this library under Required Items. Requires Build 42.23.0 or later; works in singleplayer and multiplayer.
 [list]
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]Minidoracat MiniMap[/url] (its add-ons such as MOD Maps, Zones and MOD Compatibility need it indirectly through MiniMap)
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]Minidoracat MiniMap - AutoDrive[/url]

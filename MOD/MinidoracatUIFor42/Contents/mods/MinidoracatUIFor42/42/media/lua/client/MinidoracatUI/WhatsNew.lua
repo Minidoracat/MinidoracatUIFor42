@@ -79,7 +79,7 @@ if type(PZAPI) == "table" and type(PZAPI.ModOptions) == "table" and type(PZAPI.M
     if ok then modOptions = created end
 end
 
--- 原版 OnGameStart 建立 MainOptions 時已讀過選項（42.22.2 MainScreen.lua:2159,1770,682；MainOptions.lua:409-410,2791）。
+-- 原版 OnGameStart 建立 MainOptions 時已讀過選項（42.23.0 MainScreen.lua:2167,1773,682；MainOptions.lua:409-410,2766）。
 -- 只看目前的值；重讀會覆蓋其他 MOD 尚未存檔的變更（ModOptions.lua:292 起）。
 local function optionOn()
     if not modOptions then return true end

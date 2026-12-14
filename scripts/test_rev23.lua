@@ -28,6 +28,10 @@ if not (VANILLA_MODOPTIONS and VANILLA_LUAUTILS) then
     check(false, "找不到原版 ModOptions.lua／luautils.lua（設 PZ_HOME 指到遊戲目錄）")
     return 1
 end
+if not VANILLA_MODOPTIONS:find("GameFile.MOD_OPTIONS", 1, true) then
+    check(false, "原版 ModOptions.lua 沒有 GameFile.MOD_OPTIONS：框架需要 42.23.0（設 PZ_HOME 指到 42.23 以上的遊戲目錄）")
+    return 1
+end
 
 -- ── 暫換的全域（檔尾還原） ───────────────────────────────────────────
 local saved = { getFileReader = getFileReader, getFileWriter = getFileWriter, PZAPI = PZAPI, luautils = luautils,
@@ -112,7 +116,7 @@ local function enableRC4()
     GameFile = { MOD_OPTIONS = main }
     getModStorage = function() return storage end
 end
-if VANILLA_MODOPTIONS:find("GameFile.MOD_OPTIONS", 1, true) then enableRC4() end
+enableRC4()
 luautils = {}
 assert(load(VANILLA_LUAUTILS, "=luautils.lua"))()
 
@@ -460,8 +464,7 @@ do
         string.format("檔案有變：整份只切一次（5 個 MOD 執行 %d 行、1 個 %d 行，上限 1.5 倍）", five, one))
 end
 
--- 主檔、UI 私檔與舊根各放相反內容。即使用舊原版跑，這段也驗證 RC4 分流。
-enableRC4()
+-- 主檔、UI 私檔與舊根各放相反內容，驗證 42.23 分流。
 local yes, no = "tickbox|MineMod|a|true\r\n", "tickbox|MineMod|a|false\r\n"
 local late, other = "tickbox|MineMod|late|true\r\n", "tickbox|OtherMod|o1|true\r\n"
 local shadow, legacy = "ui/" .. MAIN, "legacy/" .. BK
@@ -473,8 +476,6 @@ end
 storage.exists = function(_, name) return disk[privateKey(name)] ~= nil end
 storage.reader = function(_, name) return diskReader(privateKey(name), false) end
 storage.writer = function(_, name) return diskWriter(name == MAIN and shadow or name, true, false) end
-getFileReader = function(name, create) return diskReader(privateKey(name), create) end
-getFileWriter = function(name, create, append) return diskWriter(name == MAIN and shadow or name, create, append) end
 local function restore()
     session()
     return protect(regMine())
@@ -574,7 +575,6 @@ main.lines = shortOnce
 ctx.advance(60000)
 runTick()
 check(disk[BK] == yes, "分鐘處理也不採用單次短讀的舊值")
-getFileReader, getFileWriter = diskReader, diskWriter
 
 -- Fixes 由自己的模組處理整檔，UI 必須重讀，不能把備份的舊值蓋在拆開的新值後面。
 getActivatedMods = function() return { contains = function(_, id) return id == "MinidoracatFixesFor42" end } end

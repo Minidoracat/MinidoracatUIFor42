@@ -14,7 +14,7 @@ Minidoracat シリーズ共用の[b]前提 UI ライブラリ[/b]です。これ
 ✨ [b]ウィンドウ操作[/b]：対応するウィンドウは自動で開いても文字入力を妨げません。クリックすると操作できます。
 
 [h2]📦 必要な人[/h2]
-以下の MOD など、本ライブラリが必須の MOD を使う場合は、一緒にサブスクライブしてください。シングル・マルチ両対応です。
+以下の MOD など、本ライブラリが必須の MOD を使う場合は、一緒にサブスクライブしてください。Build 42.23.0 以降が必要で、シングル・マルチ両対応です。
 [list]
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]Minidoracat MiniMap[/url]（MOD Maps、Zones、MOD Compatibility などミニマップのアドオンは MiniMap を通じて間接的に必要）
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]Minidoracat MiniMap - AutoDrive[/url]

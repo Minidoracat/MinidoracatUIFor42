@@ -14,7 +14,7 @@ Minidoracat 系列 MOD 共用的[b]前置介面函式庫[/b]。本身[b]不新�
 ✨ [b]視窗操作[/b]：支援的視窗自動開啟時不打斷輸入，點入就能操作。
 
 [h2]📦 誰需要安裝[/h2]
-使用下列 MOD 或其他標明需要本函式庫的 MOD 時，請一併訂閱。支援單機與多人。
+使用下列 MOD 或其他標明需要本函式庫的 MOD 時，請一併訂閱。需要 Build 42.23.0 以上，支援單機與多人。
 [list]
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]Minidoracat MiniMap[/url]（MOD Maps、Zones、MOD Compatibility 等小地圖附加包透過它間接需要）
 [*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]Minidoracat MiniMap - AutoDrive[/url]

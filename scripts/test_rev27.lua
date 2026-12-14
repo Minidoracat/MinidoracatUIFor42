@@ -188,6 +188,14 @@ getFileReader = function(name)
         close = function() end,
     }
 end
+local function diskStorage()
+    return {
+        exists = function(_, name) return disk[name] ~= nil end,
+        reader = function(_, name) return getFileReader(name) end,
+        writer = function(_, name) return getFileWriter(name) end,
+    }
+end
+getModStorage = diskStorage
 
 -- 貼圖：每一張都載得到；繪製記在元件的 draws（含 alpha）
 getTexture = function(path) return { path = path, getWidthOrig = function() return 32 end } end
@@ -516,7 +524,7 @@ h:onRightMouseUp(1, 1)
 pick(menus[#menus], 5)
 S._windowForTests()._boxes[2]:forceClick()
 check(disk[PREFS] == before and disk[private]:find("hidden=ghost", 1, true) and disk[private]:find("hidden=e2", 1, true),
-    "RC4 工具列從舊根載入，寫新根時保留未載入的入口")
+    "工具列從舊根載入，寫新根時保留未載入的入口")
 D._resetForTests()
 register(1, 3)
 handlers.OnGameStart()
@@ -548,7 +556,7 @@ dropping = false
 win._boxes[2]:forceClick()
 check(disk[private]:find("hidden=e1", 1, true) and disk[private]:find("hidden=e2", 1, true),
     "Dock 同場再次修改能存回兩次偏好")
-getModStorage = keepStorage
+getModStorage = diskStorage
 
 -- ---------- 入口多到超出螢幕：直排、橫排自動換行 ----------
 disk[PREFS] = nil
@@ -608,7 +616,7 @@ ISLayoutManager, ISToolTip, PZAPI, ISContextMenu = keep.ISLayoutManager, keep.IS
 ISPanel.getAbsoluteX, ISPanel.getAbsoluteY = keep.absX, keep.absY
 ISPanel.drawTextureScaled, getTexture = keep.drawTextureScaled, keep.getTexture
 getFileReader, getFileWriter = keep.getFileReader, keep.getFileWriter
-cacheFileExists = keepExists
+cacheFileExists, getModStorage = keepExists, keepStorage
 package.preload[SETTINGS_MOD], package.loaded[SETTINGS_MOD] = keep.preload, keep.loaded
 K.KEY_PERIOD = keep.KEY_PERIOD
 ctx.setMouse(0, 0)

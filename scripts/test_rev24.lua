@@ -71,6 +71,14 @@ getFileReader = function(name, create)
         close = function() end,
     }
 end
+local function diskStorage()
+    return {
+        exists = function(_, name) return disk[name] ~= nil end,
+        reader = function(_, name) return getFileReader(name, false) end,
+        writer = function(_, name) return getFileWriter(name, true, false) end,
+    }
+end
+getModStorage = diskStorage
 
 local handlers
 local function freshEvents()
@@ -332,11 +340,11 @@ end
 session({ noteA("7.0.0") })
 frames(5200)
 check(#notes() == 1 and disk[FILE] == before and disk[private]:find("ModA=7.0.0", 1, true),
-    "RC4 舊紀錄先讀再整份寫到 UI 新根，舊檔不動")
+    "舊根紀錄先讀再整份寫到 UI 新根，舊檔不動")
 session({ noteA("7.0.0") })
 frames(12000)
 check(#notes() == 0 and disk[FILE] == before, "重開優先使用新根，概要不重跳")
-cacheFileExists, getModStorage = keepExists, keepStorage
+getModStorage = diskStorage
 
 -- 12. 沒有 Toast：不掛能力、不掛事件
 local keepToast = UI.Toast
@@ -352,6 +360,7 @@ require = saved.require
 
 check(prints == 0, "全程零 log")
 
+cacheFileExists, getModStorage = keepExists, keepStorage
 Toast._resetForTests()
 for k, v in pairs(saved) do _G[k] = v end
 UI.CAPABILITIES.whatsNew, UI.WhatsNew = keepCap, keepApi

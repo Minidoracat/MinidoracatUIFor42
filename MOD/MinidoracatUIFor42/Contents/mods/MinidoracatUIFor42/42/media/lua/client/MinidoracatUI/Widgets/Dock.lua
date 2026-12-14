@@ -10,7 +10,7 @@
 -- layout, collapsing or entries coming and going never moves it (see "layout" below).
 -- rev 27: the player can make the idle dock translucent (ModOptions "dockOpacity"; full again under the
 -- cursor, while dragging, with the menu open or in a focus session; badges, dots and the warn frame never
--- fade) and hide entries (Zomboid/Lua/MinidoracatUI/Dock.ini). While the player hides an entry the handle
+-- fade) and hide entries (UI private storage MinidoracatUI/Dock.ini). While the player hides an entry the handle
 -- stays, even over 0 or 1 visible entries, so the settings stay reachable. Widgets/DockSettings.lua is the
 -- window for both (optional: without it the handle menu still has layout and opacity).
 --
