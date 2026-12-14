@@ -4,11 +4,9 @@
 [b]English summary[/b]
 [list]
 [*] Now requires Build 42.23.0 or later.
-[*] On 42.23, mods that use this library to back up their settings no longer lose options after entering the game; the backup now restores the settings file the game actually reads.
+[*] Mods that use this library for backups now restore missing options to the settings file the game reads.
+[*] Loading the toolbar or update notes no longer resets unsaved settings in other mods.
 [*] Mods can now open windows without interrupting your typing or movement and expand them only when new content needs more room.
-[*] Small windows near the bottom right now reopen in the right place.
-[*] Entering the game no longer undoes unsaved settings in other mods when the toolbar or update notes load.
-[*] Hiding the interface while dragging a slider no longer leaves it following your mouse after you let go.
 [*] With a controller, you can scroll text one line at a time at large font sizes without jumping to the next control.
 [*] Notification lines no longer overlap, and Esc closes notification history without pausing the game.
 [/list]
