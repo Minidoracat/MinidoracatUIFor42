@@ -2,7 +2,9 @@
 # python scripts/verify_mod.py --rebase-args。不要為了讓新的呼叫通過而重跑：少的補 nil 傳齊，
 # 或把選用參數改成 ... 接。只有確定呼叫的是 Java 方法，或最後一個引數的呼叫確定每條路都回夠多個值
 # （key 裡是 ~，後面是那個呼叫的函式名）才加進來。
-2	client/MinidoracatUI/Focus.lua|clear|0<1
+# key 的個數後面有 v＝被呼叫的函式有 ...：--rebase-args 不會加這種行，只保留手寫的（確定呼叫的不是
+# 那個函式才寫，另加一行 # 註明是哪個 key 與查證依據）。
+1	client/MinidoracatUI/Focus.lua|clear|0<1
 4	client/MinidoracatUI/Focus.lua|items|1<2
 3	client/MinidoracatUI/Focus.lua|rawDown|1<2
 1	client/MinidoracatUI/IniFiles.lua|write|1<3

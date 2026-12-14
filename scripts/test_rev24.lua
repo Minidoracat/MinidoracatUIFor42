@@ -27,10 +27,13 @@ local keepCap, keepApi = UI.CAPABILITIES.whatsNew, UI.WhatsNew
 
 local disk, writes = {}, 0
 local keepExists, keepStorage = cacheFileExists, getModStorage
-cacheFileExists = function(name) return disk[name] ~= nil end
+-- 42.23 起框架只走 getModStorage：舊全域一被呼叫就記下，檔尾斷言為 0
+local legacyCalls = 0
+local function legacy() legacyCalls = legacyCalls + 1 end
+getFileReader, getFileWriter, cacheFileExists = legacy, legacy, legacy
 local readerThrows = false
 local ALLOWED = { ini = true, cfg = true, txt = true, log = true, json = true }
-getFileWriter = function(name, create, append)
+local function diskWriter(name, create, append)
     if not ALLOWED[string.match(name, "%.(%w+)$") or ""] then return nil end
     if not append then disk[name] = "" end
     local buf = {}
@@ -58,7 +61,7 @@ local function splitLines(s)
     return out
 end
 
-getFileReader = function(name, create)
+local function diskReader(name, create)
     if readerThrows then error("disk read failed") end
     local s = disk[name]
     if s == nil then return nil end
@@ -74,8 +77,8 @@ end
 local function diskStorage()
     return {
         exists = function(_, name) return disk[name] ~= nil end,
-        reader = function(_, name) return getFileReader(name, false) end,
-        writer = function(_, name) return getFileWriter(name, true, false) end,
+        reader = function(_, name) return diskReader(name, false) end,
+        writer = function(_, name) return diskWriter(name, true, false) end,
     }
 end
 getModStorage = diskStorage
@@ -333,8 +336,8 @@ local private = "ui/" .. FILE
 getModStorage = function()
     return {
         exists = function(_, name) return name == FILE end,
-        reader = function() return getFileReader(disk[private] and private or FILE, false) end,
-        writer = function() return getFileWriter(private, true, false) end,
+        reader = function() return diskReader(disk[private] and private or FILE, false) end,
+        writer = function() return diskWriter(private, true, false) end,
     }
 end
 session({ noteA("7.0.0") })
@@ -344,7 +347,52 @@ check(#notes() == 1 and disk[FILE] == before and disk[private]:find("ModA=7.0.0"
 session({ noteA("7.0.0") })
 frames(12000)
 check(#notes() == 0 and disk[FILE] == before, "重開優先使用新根，概要不重跳")
+-- 42.22 引擎沒有 getModStorage，或它回 nil：讀不到紀錄就不跳、不寫
+for i, gm in ipairs({ false, function() return nil end }) do
+    getModStorage = gm or nil
+    local w0 = writes
+    session({ noteA("8.0.0") })
+    frames(20000)
+    check(#notes() == 0 and writes == w0, (i == 1 and "沒有 getModStorage" or "getModStorage() 回 nil") .. "：不跳、不寫")
+end
 getModStorage = diskStorage
+-- 紀錄已列齊所有 MOD，開局不必補寫：第一次寫入就是放出概要後那次
+local full = table.concat({ HEADER, "MinidoracatUIFor42=", "ModA=7.0.0", "ModB=", "ModC=" }, "\r\n") .. "\r\n"
+-- reader 開不了、readLine 回零個值（Java 讀檔例外）：當成讀不到，不跳、不寫
+for _, broken in ipairs({ "reader", "readLine" }) do
+    disk[FILE] = full
+    getModStorage = function()
+        local s = diskStorage()
+        s.reader = broken == "reader" and function() return nil end
+            or function() return { readLine = function() end, close = function() end } end
+        return s
+    end
+    local w0 = writes
+    session({ noteA("8.0.0") })
+    frames(20000)
+    check(#notes() == 0 and writes == w0 and disk[FILE] == full, broken .. " 讀不到：不跳、不寫")
+end
+-- 放出後寫紀錄被丟（截斷後沒寫進內容）：還原原檔、不誤記看過；下一場同一則照樣再跳
+local drops = 1
+getModStorage = function()
+    local s = diskStorage()
+    s.writer = function(_, name)
+        local w = diskWriter(name, true, false)
+        if drops > 0 then
+            drops = drops - 1
+            w.write = function() end
+        end
+        return w
+    end
+    return s
+end
+session({ noteA("8.0.0") })
+frames(5200)
+check(#notes() == 1 and drops == 0 and disk[FILE] == full, "紀錄寫入被丟：概要照放，原檔還原")
+getModStorage = diskStorage
+session({ noteA("8.0.0") })
+frames(5200)
+check(#notes() == 1 and string.find(disk[FILE], "ModA=8.0.0", 1, true) ~= nil, "沒記到的概要下一場再跳一次，這次記下")
 
 -- 12. 沒有 Toast：不掛能力、不掛事件
 local keepToast = UI.Toast
@@ -359,6 +407,7 @@ UI.Toast = keepToast
 require = saved.require
 
 check(prints == 0, "全程零 log")
+check(legacyCalls == 0, "不再呼叫舊 getFileReader／getFileWriter／cacheFileExists")
 
 cacheFileExists, getModStorage = keepExists, keepStorage
 Toast._resetForTests()

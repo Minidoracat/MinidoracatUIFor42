@@ -163,8 +163,11 @@ end
 local disk, writes, readerThrows = {}, 0, false
 local PREFS = "MinidoracatUI/Dock.ini"
 local keepExists, keepStorage = cacheFileExists, getModStorage
-cacheFileExists = function(name) return disk[name] ~= nil end
-getFileWriter = function(name)
+-- 42.23 起框架只走 getModStorage：舊全域一被呼叫就記下，檔尾斷言為 0
+local legacyCalls = 0
+local function legacy() legacyCalls = legacyCalls + 1 end
+getFileReader, getFileWriter, cacheFileExists = legacy, legacy, legacy
+local function diskWriter(name)
     local buf = {}
     return {
         write = function(_, s) buf[#buf + 1] = s end,
@@ -174,7 +177,7 @@ getFileWriter = function(name)
         end,
     }
 end
-getFileReader = function(name)
+local function diskReader(name)
     if readerThrows then error("disk read failed") end
     local s = disk[name]
     if s == nil then return nil end
@@ -191,8 +194,8 @@ end
 local function diskStorage()
     return {
         exists = function(_, name) return disk[name] ~= nil end,
-        reader = function(_, name) return getFileReader(name) end,
-        writer = function(_, name) return getFileWriter(name) end,
+        reader = function(_, name) return diskReader(name) end,
+        writer = function(_, name) return diskWriter(name) end,
     }
 end
 getModStorage = diskStorage
@@ -510,8 +513,8 @@ local private = "ui/" .. PREFS
 getModStorage = function()
     return {
         exists = function(_, name) return name == PREFS end,
-        reader = function() return getFileReader(disk[private] and private or PREFS) end,
-        writer = function() return getFileWriter(private) end,
+        reader = function() return diskReader(disk[private] and private or PREFS) end,
+        writer = function() return diskWriter(private) end,
     }
 end
 D._resetForTests()
@@ -534,9 +537,9 @@ local dropping = true
 getModStorage = function()
     return {
         exists = function() return disk[private] ~= nil end,
-        reader = function() return getFileReader(private) end,
+        reader = function() return diskReader(private) end,
         writer = function()
-            local w = getFileWriter(private)
+            local w = diskWriter(private)
             if dropping then w.write = function() end end
             return w
         end,
@@ -556,6 +559,20 @@ dropping = false
 win._boxes[2]:forceClick()
 check(disk[private]:find("hidden=e1", 1, true) and disk[private]:find("hidden=e2", 1, true),
     "Dock 同場再次修改能存回兩次偏好")
+-- 42.22 引擎沒有 getModStorage，或它回 nil：照樣能操作，但不寫
+for i, gm in ipairs({ false, function() return nil end }) do
+    getModStorage = gm or nil
+    local w0 = writes
+    D._resetForTests()
+    register(1, 3)
+    handlers.OnGameStart()
+    h = handleOf(panel())
+    h:onRightMouseDown(1, 1)
+    h:onRightMouseUp(1, 1)
+    pick(menus[#menus], 5)
+    S._windowForTests()._boxes[1]:forceClick()
+    check(writes == w0, (i == 1 and "沒有 getModStorage" or "getModStorage() 回 nil") .. "：Dock 可操作、不寫")
+end
 getModStorage = diskStorage
 
 -- ---------- 入口多到超出螢幕：直排、橫排自動換行 ----------
@@ -616,6 +633,7 @@ ISLayoutManager, ISToolTip, PZAPI, ISContextMenu = keep.ISLayoutManager, keep.IS
 ISPanel.getAbsoluteX, ISPanel.getAbsoluteY = keep.absX, keep.absY
 ISPanel.drawTextureScaled, getTexture = keep.drawTextureScaled, keep.getTexture
 getFileReader, getFileWriter = keep.getFileReader, keep.getFileWriter
+check(legacyCalls == 0, "不再呼叫舊 getFileReader／getFileWriter／cacheFileExists")
 cacheFileExists, getModStorage = keepExists, keepStorage
 package.preload[SETTINGS_MOD], package.loaded[SETTINGS_MOD] = keep.preload, keep.loaded
 K.KEY_PERIOD = keep.KEY_PERIOD

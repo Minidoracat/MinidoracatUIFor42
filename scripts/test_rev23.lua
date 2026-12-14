@@ -84,6 +84,10 @@ getFileReader = function(name, create)
 end
 cacheFileExists = function(name) return disk[name] ~= nil end
 local diskReader, diskWriter = getFileReader, getFileWriter
+-- 42.23 起框架只走 GameFile／getModStorage：舊全域一被呼叫就記下，檔尾斷言為 0
+local legacyCalls = 0
+local function legacy() legacyCalls = legacyCalls + 1 end
+getFileReader, getFileWriter, cacheFileExists = legacy, legacy, legacy
 local main = {
     exists = function() return disk[MAIN] ~= nil end,
     writer = function() return diskWriter(MAIN, true, false) end,
@@ -500,6 +504,14 @@ GameFile.MOD_OPTIONS = nil
 check(restore() == nil and disk[MAIN] == other and disk[BK] == yes and disk[shadow] == no,
     "儲存已分根但缺主檔能力：停寫，不退到私檔")
 GameFile.MOD_OPTIONS = main
+getModStorage = nil
+check(restore() == nil and disk[MAIN] == other and disk[BK] == yes and disk[shadow] == no, "缺 getModStorage：停寫")
+getModStorage = function() return nil end
+check(restore() == nil and disk[MAIN] == other and disk[BK] == yes and disk[shadow] == no, "getModStorage() 回 nil：停寫")
+GameFile, getModStorage = nil, nil
+check(restore() == nil and disk[MAIN] == other and disk[BK] == yes and disk[shadow] == no,
+    "42.22 引擎（沒有 GameFile 與 getModStorage）：停寫")
+enableRC4()
 local before, open = main.lines, main.writer
 local called = 0
 main.writer = function() called = called + 1 end
@@ -603,6 +615,7 @@ check(restore() == 1 and disk[MAIN] == other .. yes .. "slider|MineMod|s|80\r\n"
 disk, required = { [MAIN] = other }, 0
 check(restore() == 0 and required == 1 and disk[MAIN] == other, "無 UI 備份也讓頂層 consumer 首次 load 用到已啟用的 Fixes")
 check(prints == 0, "全程零 log")
+check(legacyCalls == 0, "不再呼叫舊 getFileReader／getFileWriter／cacheFileExists")
 
 getFileReader, getFileWriter, cacheFileExists = saved.getFileReader, saved.getFileWriter, saved.cacheFileExists
 GameFile, getModStorage, iter = saved.GameFile, saved.getModStorage, saved.iter

@@ -363,7 +363,7 @@ end
 -- ---------- player option: layout (Options -> MODS, the framework page shared with ToastHistory.lua) ----------
 -- The MODS tab is built only from pages that exist by then, so the page is registered at file load (get or
 -- create: whichever framework file loads first creates it). MainOptions already loads all pages at game
--- start (MainOptions.lua:2791); reloading here would discard other mods' unsaved changes.
+-- start (MainOptions.lua:2766); reloading here would discard other mods' unsaved changes.
 -- A pick from the handle menu saves immediately. Combobox index = LAYOUT_*.
 
 local layoutOption = nil

@@ -79,7 +79,8 @@ local function replace(name, lines)
         writer = GameFile.MOD_OPTIONS:writer()
     elseif getModStorage ~= nil then
         if name == Files.MAIN then return false end
-        writer = getModStorage():writer(name)
+        local storage = getModStorage()
+        writer = storage and storage:writer(name)
     end
     if not writer then return false end
     pcall(emit, writer, lines)
