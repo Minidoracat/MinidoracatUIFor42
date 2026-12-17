@@ -12,6 +12,14 @@
 
 格式基於 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 `{PZ版本}-{主版本}.{次版本}.{修訂}` 格式。
 
+## [42.23.0-0.25.0] - 2026-12-17
+
+### 新增
+
+- **數量欄可以把數字放在正中央**。使用這個選項時，直接打字、選取數字或用加減鈕調整，游標都會跟著數字移動。其他輸入框維持靠左。
+
+> 技術要點：API rev 33 新增 `CAPABILITIES.textFieldCenterNumbers`。在沒有清除鈕的 `TextField` 同時指定 `onlyNumbers = true` 和 `centerNumbers = true` 即可使用；原用法不變。
+
 ## [42.23.0-0.24.0] - 2026-12-14
 
 ### 新增

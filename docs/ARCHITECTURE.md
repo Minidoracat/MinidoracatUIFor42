@@ -48,13 +48,14 @@ graph LR
 MinidoracatUI.v1 = {
     VERSION      = "0.5.0",   -- 發布字串，僅供顯示（定版 commit 時才與 modversion 同步）
     API_MAJOR    = 1,          -- 不相容變更 → 開新 MOD ID，此值永不 +1
-    API_REVISION = 32,         -- additive 變更單調遞增；consumer 宣告最低需求
+    API_REVISION = 33,         -- additive 變更單調遞增；consumer 宣告最低需求
                                -- rev 1：首發｜rev 2：Icons｜rev 3：painters/assets｜rev 4：art icons｜rev 5：Toast maxLines｜rev 6：導覽圖示｜rev 7：現代控制元件｜rev 8：車輛／標記圖示＋ColorPicker｜rev 9：Slider（ColorPicker 的 R/G/B 改滑桿）｜rev 10：Focus 鍵盤＋手把焦點｜rev 11：收編 Economy 的日期／表格／篩選列／物品挑選／候選輸入＋共用基礎（Text.fit、Skin.arrow、chip Button、TextField 尺寸與 clearButton、theme.alpha）｜rev 12：textDisabled 停用對比、Tabs 停用、焦點說明位置 captionSide、FilterBar 的 dateToggle／kindsDropdown／sortInHeader｜rev 13：家族工具列 Dock（§3.16）｜rev 14：Dropdown（§3.17）、12 個幾何圖示（§3.6）、onAccent／titleText／titleMuted token（§3.2）、Button／Window 的 Texture 圖示與 Button:setIcon（§3.7）｜rev 15：可選圓角（Skin 半徑形狀 round3／6／10／20、Skin.shapeOf、theme 的 radius／controlRadius／buttonShape／font，§3.2、§3.3）｜rev 16：ScrollPanel 捲動容器（§3.18）、UI.Text.wrap（§3.4）、TextField:setInvalid（§3.7）、control:focusLabel() 與 Focus 的捲動容器接線（§3.10）｜rev 17：NavList 分組側欄導覽（§3.19）、SliderRow 標籤＋滑桿＋數值列（§3.20）、Preview 效果預覽框（§3.21）、Checkbox／Slider 的 tooltip（§3.7）、斷行禁則補全形 ％ ～ 與日文小寫假名、長音（§3.4）、watch／zone 圖示（§3.6）、scrollTo 與焦點框可見判定看 focusRect（§3.10、§3.18）｜rev 18：warning token（§3.2）、斷行禁則補法文標點前後與數字和中日韓單位之間的空白（§3.4）、Window／Dialog 的 opaque 不透明本體（§3.7）與跟著它的彈出清單（opaquePopup）、Skin.solidFill（§3.3）｜rev 19：Toast 標題換行，最多兩行（§3.4）｜rev 20：ItemPicker 宇宙的 name 含車輛零件的車型（§3.14）｜rev 21：Toast 右上固定一欄與玩家位置、紀錄、預設 5 秒與游標暫停；通知紀錄視窗、移動模式與 Dock 入口（toastHistory）；bell 圖示（§3.4、§3.6、§3.16）
                                -- ｜rev 22：TileGrid 方格清單（§3.22）、card token（§3.2）｜rev 23：ModOptionsBackup 設定備份與逐筆補回（§3.23）｜rev 24：WhatsNew 更新概要通知（§3.24）｜rev 25：ItemPicker 多選模式（§3.14）｜rev 26：Dialog 不擋操作（opts.modal／anchor，§3.7）｜rev 27：Dock 玩家設定（閒置時不透明度、入口顯示、設定視窗、鍵盤把手、register 回原因、溢出換行，§3.16）｜rev 28：TextField 同步的 onTextChange、Tabs 逐項提示（§3.7）、NavList 截字列的全名提示（§3.19）、Icons `undo`（§3.6）
                                -- ｜rev 29：Toast 寬度跟字型大小放大、`Toast.currentWidth()`（§3.4）｜rev 30：NavList 列尾分段選擇（§3.19）
                                -- ｜rev 31：Dialog 框寬放得下按鈕（大字級放寬、畫面寬放不下就上下疊）、danger 框手把預設在取消（§3.7）；
                                --   NavList 列尾鎖頭 items[i].lock（§3.19）
                                -- ｜rev 32：Window 動態下限及被動開窗（§3.7）
+                               -- ｜rev 33：TextField 選用數字置中（§3.7）
     CAPABILITIES = {           -- 功能探測（分期發布的相容手段）
         theme        = true,
         skin         = true,
@@ -109,6 +110,7 @@ MinidoracatUI.v1 = {
         navListLock  = false,  -- rev 31：NavList 列尾鎖頭 items[i].lock（Widgets/NavList.lua，與 navList 同檔）
         windowMinSize = false, -- rev 32：Window:setMinSize
         windowPassive = false, -- rev 32：Window.new 的 passive 選項
+        textFieldCenterNumbers = false, -- rev 33：TextField 的 centerNumbers 選項
     },
     Theme = <module>,
     Skin  = <module>,          -- 正式繪製 API（fill/border/dot/fits/toggle/slider/arrow），adapter 直接取用（§3.3）
@@ -261,6 +263,8 @@ local ok = UI ~= nil and UI.API_MAJOR == 1 and UI.API_REVISION >= 1
 --   if rev32 and UI.CAPABILITIES.windowMinSize then
 --       win:setMinSize(nil, h) -- 舊框架保留原有的下限與尺寸調整程式
 --   end
+-- rev 33：只讓份數等數字欄置中，舊版維持靠左。
+--   opts.centerNumbers = (UI.API_REVISION or 0) >= 33 and UI.CAPABILITIES.textFieldCenterNumbers
 -- ok == false → 走 adapter 的直角退回，不帶半套狀態運行
 ```
 
@@ -484,7 +488,7 @@ UI.Icons.draw(element, name, x, y, size, color, alpha) -- boolean：true＝已�
 
 **rev 28 復原**：新增 `undo`（`mui_icon_undo.png`：左上實心箭頭朝左、上橫線、右半圈、下橫線，↶ 形；不是整圈，和 `reload` 一眼分得開；箭頭比 `reload` 的大，16px 下看得出尖端）；同一套程序化描邊與 `ICON_SPECS` 探針，幾何圖示共 36 張。首個用途：自由建造的復原鈕。
 
-### 3.7 現代控制元件（API rev 7；rev 11、rev 12、rev 14、rev 15、rev 16、rev 17、rev 26、rev 28、rev 32 擴充）
+### 3.7 現代控制元件（API rev 7；rev 11、rev 12、rev 14、rev 15、rev 16、rev 17、rev 26、rev 28、rev 32、rev 33 擴充）
 
 使用者決定家族 UI 不再用 vanilla 的 `ISCollapsableWindow`／`ISButton`／`ISModalDialog`／`ISTickBox`／`ISScrollingListBox` 外觀（§0）。rev 7 提供六個元件：外觀全由 theme token＋Skin 自繪（貼圖缺失退直角、icon 缺失退文字），vanilla 只負責輸入與事件。首個 consumer：VehicleManager 車隊視窗。
 
@@ -493,7 +497,7 @@ UI.Icons.draw(element, name, x, y, size, color, alpha) -- boolean：true＝已�
 | 元件 | 建構 | 公開方法 | 回呼 |
 |---|---|---|---|
 | `UI.Button` | `{ x, y, width?, height?, title, icon?, iconColor?, style?, active?, theme?, font?, target?, onClick?, tooltip? }` | `setTitle(s)`、`fitWidth()`、`setEnabled(b)`、`isEnabled()`、`setTooltip(s)`、`setStyle(style)`、`setActive(b)`／`isActive()`（rev 11）、`setIcon(icon)`（rev 14）、`setIconColor(c)`（rev 17） | `onClick(target, button)`；disabled 不觸發 |
-| `UI.TextField` | `{ x, y, width, height?, text?, placeholder?, theme?, font?, onlyNumbers?, maxLength?, clearButton?, onChange?, onTextChange? }` | `getText()`、`setText(s)`、`focus()`、`isFocused()`、`setEnabled(b)`、`setTooltip(s)`、`setWidth(w)`／`setHeight(h)`（rev 11 起重排內層） | `onChange(field, text)`；`setText` 不觸發。rev 28：`onTextChange(field, text)`，原生變更當下同步呼叫（見下方 rev 28 擴充） |
+| `UI.TextField` | `{ x, y, width, height?, text?, placeholder?, theme?, font?, onlyNumbers?, centerNumbers?, maxLength?, clearButton?, onChange?, onTextChange? }` | `getText()`、`setText(s)`、`focus()`、`isFocused()`、`setEnabled(b)`、`setTooltip(s)`、`setWidth(w)`／`setHeight(h)`（rev 11 起重排內層） | `onChange(field, text)`；`setText` 不觸發。rev 28：`onTextChange(field, text)`，原生變更當下同步呼叫（見下方 rev 28 擴充） |
 | `UI.Checkbox` | `{ x, y, width, height?, label, checked?, theme?, font?, target?, onChange?, tooltip? }` | `getChecked()`、`setChecked(b, silent)`、`setEnabled(b)`、`setLabel(s)`；rev 17：`setTooltip(s)` | `onChange(target, checked, box)` |
 | `UI.Tabs` | `{ x, y, width?, height?, items = { {id, label, tooltip?}, ... }, selected?, theme?, font?, target?, onSelect? }` | `setSelected(id, silent)`、`getSelected()`、`setItemVisible(id, visible)`、`setItemLabel(id, s)`；rev 12：`setEnabled(b)`／`isEnabled()`、`setItemEnabled(id, b)`／`isItemEnabled(id)`；rev 28：`setItemTooltip(id, text)` | `onSelect(target, id, tabs)`；點已選中、停用項或整列停用時不觸發 |
 | `UI.Window` | `{ x, y, width, height, title, icon?, theme?, font?, resizable?, minWidth?, minHeight?, closable?, onClose?, onResize?, opaque?, passive? }` | `close()`、`titleBarHeight()`、`contentTop()`、`setTitle(s)`、`setMinSize(width?, height?) → boolean`、`SaveLayout(name, layout)`、`RestoreLayout(name, layout)` | `onClose(win)`、`onResize(win, w, h)` |
@@ -548,6 +552,8 @@ UI.Icons.draw(element, name, x, y, size, color, alpha) -- boolean：true＝已�
 
 **rev 17 擴充**（Button Texture 圖示染色；`CAPABILITIES.buttonIconColor`，與 controls 同檔）
 - **`opts.iconColor`／`Button:setIconColor(c)`**：`c = {r, g, b, a?}` 時 Texture 圖示以該色畫（頂點色＝`c`，alpha＝`(c.a or 1)`，停用再乘 `DISABLED_ALPHA`）；`nil`＝rev 14 的原色。只影響 Texture 圖示：Icons key 的圖示照舊以字色染色。元件保存 consumer 給的表（不複製），每幀零配置。用途：單色白 glyph 的物品／圖標貼圖要畫成類別色（例：MiniMap 設定視窗的資源點與動物 chip）。
+
+**rev 33 數字置中**（`CAPABILITIES.textFieldCenterNumbers`）：設 `onlyNumbers = true` 和 `centerNumbers = true`，且不開清除鈕。輸入或用 `setText` 更新數字時，游標和選取一起移動；清空後游標留在中央。文字過長時交給原生框捲動，錯誤圖示不遮字。一般輸入欄、帶清除鈕的欄位和提示文字仍靠左。
 
 **rev 28 擴充**（自由建造 1.0.0；`CAPABILITIES.textFieldSync`、`tabsItemTooltip`，與 controls 同檔）
 - **TextField `opts.onTextChange(field, text)`**：只有給了才接原生回呼（內層 entry 的 `target`＝元件、`onTextChangeFunction`；沒給時與 rev 27 完全相同）。要在 `TextField.new` 時給；建構後才設 `field.onTextChange` 不會接上原生回呼（建構時給過的，之後可以換成別的函式）。原生 `UITextBox2` 在內容一變的當下呼叫 Lua `onTextChange`（`ISTextEntryBox.lua:19-23`），觸發的路徑：打字（`putCharacter`）、Backspace／Delete、刪掉選取、貼上（`pasteFromClipboard`）、清除鈕（`clearInput`）（`UITextBox2.java:826,1198,1215,1230,1255,1306,1318`），以及手把螢幕鍵盤按確認（`ISOnScreenKeyboard.lua:444-449`，一次）。**不觸發**：剪下（`cutToClipboard` 不叫，`:1260-1273`）、IME 組字送出、`setText`、`maxLength` 截字與強制大寫（`update()` 才改字，`:398-405`；所以回呼拿到的 `text` 可能比 `maxLength` 長）——這些照舊由每幀比對的 `onChange` 涵蓋。`text` 是變更後的全文。在回呼裡 `field:setText(s)` 會同步改掉框內文字，不再觸發回呼，也同步了 `onChange` 的比對基準（下一幀不補報）；回呼裡不改字時，下一幀 `onChange` 照常報一次。回呼執行中再被觸發不重入。用途：在貼上的同一個呼叫堆疊裡清框，同一輪的全選＋複製就帶不出貼上的字（Core 一幀內依序處理 Ctrl+V、Ctrl+A、Ctrl+C，每幀比對太晚；ui-e2e `textfield-sync-sp` 實機驗過）。consumer 回呼出錯時由框架的 `pcall` 接住、不再往上丟（Kahlua 在回呼那層已記過堆疊；引擎本來就丟掉回傳值，`UITextBox2.java:847-851`），之後的變更照常回呼。
@@ -1091,6 +1097,7 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
 | API rev 30 NavList 分段選擇 | NavList 列尾 `choice`：2–3 個選項選一個、列寬不夠改精簡模式、鍵盤與手把逐段移動（§3.19） | `scripts/test_rev30.lua`（見 §7）；ui-e2e `rev30-sp`（完整模式、字級 5 與長德文、窄側欄的精簡模式、背景真點擊與真按鍵、手把離開） |
 | API rev 31 確認框放得下按鈕 | Dialog 框寬至少放得下按鈕列、預設寬跟字高放大、夾畫面寬、放不下就上下疊；danger 框手把預設在取消（§3.7）；NavList 列尾鎖頭 `lock`（§3.19） | `scripts/test_rev31.lua`（見 §7）；ui-e2e `dialog-fit-sp`（RU／DE、字型大小 5、960×540 的長按鈕框與上下疊）；借跑自由建造 `planui-sp` 的捨棄確認 |
 | API rev 32 視窗尺寸與輸入 | 可縮放視窗更新尺寸下限、被動窗等點擊或空閒 Tab 才接手（§3.7） | `scripts/test_rev32.lua`（見 §7） |
+| API rev 33 數字置中 | TextField 的輸入、選取起點、尺寸及錯誤圖示留白（§3.7） | `scripts/test_rev33.lua`（見 §7） |
 
 首發 Workshop 在 v0.1 完成即可（照 AGENTS.md 發布流程）；每期 `API_REVISION` +1 並更新 `CAPABILITIES`。
 

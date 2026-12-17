@@ -4,7 +4,8 @@
 -- rev 16 TextField 錯誤狀態 setInvalid／isInvalid（CAPABILITIES.textFieldInvalid）；rev 17 Checkbox／Slider 的
 -- tooltip（CAPABILITIES.controlTooltips）、SliderRow 標籤＋滑桿＋數值列（CAPABILITIES.sliderRow）與 Button 的
 -- Texture 圖示染色 iconColor／setIconColor（CAPABILITIES.buttonIconColor）；rev 28 TextField 同步的 onTextChange
--- （CAPABILITIES.textFieldSync）與 Tabs 逐項提示 items[i].tooltip／setItemTooltip（CAPABILITIES.tabsItemTooltip）。
+-- （CAPABILITIES.textFieldSync）與 Tabs 逐項提示 items[i].tooltip／setItemTooltip（CAPABILITIES.tabsItemTooltip）；
+-- rev 33 TextField 選用數字置中（CAPABILITIES.textFieldCenterNumbers）。
 --
 -- 外觀全由框架自繪（theme token＋Skin 圓角，貼圖缺失退直角），原生 class 只當輸入／事件基底：
 --   * Button 以 ISButton 為基底：保留原生 pressed／enable／onclick(target, button)／tooltip／
@@ -409,15 +410,28 @@ local function invalidReserve(field)
     return field._invalid and ICON_SIZE + INVALID_GAP or 0
 end
 
--- 內層 entry 跟著外框：x＝FIELD_PAD、寬＝外框寬減兩側內距（錯誤狀態再扣圖示位）、垂直置中
+-- 數字置中只移原生輸入框的左緣，文字、游標和選取共用原生座標。
 local function layoutEntry(field)
     local entry = field._entry
     if not entry then
         return -- 建構中（entry 尚未建立）
     end
-    entry:setX(FIELD_PAD)
-    entry:setWidth(field.width - FIELD_PAD * 2 - invalidReserve(field))
+    local reserve = invalidReserve(field)
+    local width = field.width - FIELD_PAD * 2
+    local shift = 0
+    if field._centerNumbers then
+        local spare = width - TEXTBOX_INSET * 2 - measure(field.font, field._lastText)
+        -- 優先對齊整個外框；只有會蓋到錯誤圖示時才向左讓位，過長交給原生捲動。
+        shift = math.max(0, math.min(math.floor(spare / 2), spare - reserve))
+    end
+    entry:setX(FIELD_PAD + shift)
+    entry:setWidth(width - reserve - shift)
     entry:setY(math.floor((field.height - entry.height) / 2))
+end
+
+local function syncText(field, text)
+    field._lastText = text
+    if field._centerNumbers then layoutEntry(field) end
 end
 
 -- 原生 entry 的 tooltip：錯誤提示優先，清掉錯誤後回到手動／自動 tooltip
@@ -472,7 +486,7 @@ function TextField:prerender()
     -- 視窗收合或關閉）時不觸發，重新顯示的第一幀才補一次（引擎只對可見元件呼叫 prerender，UIElement.java:1603-1619）
     local text = entry:getInternalText() or ""
     if text ~= self._lastText then
-        self._lastText = text
+        syncText(self, text)
         if self.onChange then
             self.onChange(self, text)
         end
@@ -539,7 +553,12 @@ end
 -- 點到 entry 外的內距也聚焦
 function TextField:onMouseDown(x, y)
     if self._enabled then
-        self._entry:focus()
+        local entry = self._entry
+        entry:focus()
+        if self._centerNumbers and x < entry.x then
+            entry:setCursorPos(0)
+            entry.javaObject:setSelectingRange(true)
+        end
     end
     return true
 end
@@ -555,7 +574,7 @@ function TextField:setText(text)
         return
     end
     self._entry:setText(text)
-    self._lastText = text
+    syncText(self, text)
 end
 
 -- rev 28 textFieldSync：原生框內容一變就由 UITextBox2.onTextChange 同步叫到這裡（ISTextEntryBox.lua:19-23 轉給
@@ -624,7 +643,7 @@ function TextField:setTooltip(text)
     applyTooltip(self) -- 原生 prerender 負責 hover 顯示與收掉（ISTextEntryBox.lua:205-230）
 end
 
--- opts: x, y, width, height?, text?, placeholder?, theme?, font?, onlyNumbers?, maxLength?, clearButton?,
+-- opts: x, y, width, height?, text?, placeholder?, theme?, font?, onlyNumbers?, centerNumbers?, maxLength?, clearButton?,
 -- onChange?, onTextChange?（rev 28）。onChange(field, text)：每幀比對，涵蓋 setText 以外的所有變更（含 IME、剪下）。
 -- onTextChange(field, text)：原生變更當下同步呼叫（見 entryTextChanged），可在裡面 setText 擋掉這次輸入。
 -- clearButton＝原生輸入框右側的清除鈕（ISTextEntryBox.lua:101-103 → UITextBox2.setClearButton:918）
@@ -668,7 +687,8 @@ function TextField.new(opts)
         entry.onTextChangeFunction = entryTextChanged
     end
     o._entry = entry
-    o._lastText = entry:getInternalText() or text
+    o._centerNumbers = opts.centerNumbers == true and opts.onlyNumbers == true and not opts.clearButton
+    syncText(o, entry:getInternalText() or text)
     applyEntryTextColor(o)
     o:addChild(entry)
     return o
@@ -1740,6 +1760,7 @@ UI.CAPABILITIES.sliderRow = true
 UI.CAPABILITIES.controlTooltips = true
 UI.CAPABILITIES.buttonIconColor = true
 UI.CAPABILITIES.textFieldSync = true
+UI.CAPABILITIES.textFieldCenterNumbers = true
 UI.CAPABILITIES.tabsItemTooltip = true
 
 return Button
