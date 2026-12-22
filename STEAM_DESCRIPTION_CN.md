@@ -1,59 +1,49 @@
-[h1]🎨 Minidoracat UI Library[/h1]
-[h3]By Minidoracat[/h3]
+[b]你要玩的 MOD 把这个列为必装时，一起订阅并启用就好。[/b]
+这是小地图、自动驾驶等 MOD 共用的界面，不用另外设置。没有 MOD 需要它，就不用装。
 
-[hr][/hr]
+[img]https://images.steamusercontent.com/ugc/15810250888293314330/04CCB3CE2D8C6E8E18FBB3B8F39F2CD400B958CE/[/img]
+[i]点一下猫娘，系列 MOD 的按钮就展开成一条工具栏，再点一下收起。[/i]
 
-Minidoracat 系列 MOD 共用的[b]前置界面库[/b]。本身[b]不添加游戏内容[/b]，画面效果都来自依赖它的 MOD。
+必装：不用先装别的 MOD｜单人、多人都能用｜玩到一半也能加入
 
-✨ [b]家族工具栏[/b]：家族 MOD 的按钮收进同一条可收起的竖排工具栏，按「.」键展开。在把手上右键，可以调整闲置时的透明度、勾选要显示哪些按钮。
+[h2]✨ 三个重点[/h2]
+[h3]按钮收成一条工具栏[/h3]
+小地图、公告栏、经济系统等 MOD 的按钮排在一起，按「.」也能展开。整条可以拖到别的位置。
 
-✨ [b]设置保护[/b]：游戏把 MOD 设置清空（例如在主菜单的选项里按了应用）时，接入本界面库的家族 MOD 会在下次进入游戏时恢复自己的设置。
+[h3]设置被清空时帮忙补回[/h3]
+游戏有时会清空 MOD 的设置，例如在主菜单的游戏选项里点了应用。支持备份的 MOD，下次进游戏会从备份补回丢失的选项。
 
-✨ [b]更新要点[/b]：家族 MOD 更新后第一次进入游戏，右上角会用你的语言弹出一则更新要点，可在选项中关闭。
+[h3]有新的更新要点就通知你[/h3]
+支持的 MOD 有新要点时，进游戏会在右上角弹出一次，用你的语言写。首次安装不会弹。
 
-✨ [b]窗口操作[/b]：支持的窗口自动打开时不会打断输入，点击窗口即可操作。
+[h2]🚀 怎么开始[/h2]
+[olist]
+[*] [b]订阅：[/b]你要玩的 MOD，和它列出的所有必装（例如自动驾驶还要小地图）
+[*] [b]开新游戏：[/b]主菜单「模组」→ 把这些都启用
+[*] [b]旧存档：[/b]「载入游戏」→ 选存档 →「更多...」→「选择模组...」→ 把这些都启用
+[*] [b]服务器：[/b]ini 的 Mods= 加上 MinidoracatUIFor42，WorkshopItems= 加上 3789836701，其他必装也要加
+[/olist]
 
-[h2]📦 谁需要安装[/h2]
-使用下列 MOD 或其他注明需要本函数库的 MOD 时，请一并订阅。需要 Build 42.23.0 以上，支持单人与多人。
-[list]
-[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]Minidoracat MiniMap[/url]（MOD Maps、Zones、MOD Compatibility 等小地图附加包通过它间接需要）
-[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]Minidoracat MiniMap - AutoDrive[/url]
-[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3779823349]Minidoracat Cleaner[/url]
-[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3789836823]Minidoracat Notice Board[/url]
-[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3801482125]Minidoracat Economy[/url]
-[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3812410742]Minidoracat Vehicle Spawn Control[/url]
-[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]
-[/list]
-[list]
-[*] [b]中途加入／移除：[/b]都可以；移除时，需要本 MOD 的其他 MOD 也要一起移除
-[*] [b]界面语言：[/b]繁體中文、简体中文、English、日本語、한국어、Русский、Español、Português、Türkçe、Français、Polski、Deutsch（翻译有问题请反馈）
-[/list]
+[h2]❓ 常被问的[/h2]
+[b]怎么装？[/b]先看要玩的 MOD 页面列了哪些必装，全部订阅，再按上面的步骤启用。
+[b]装了之后小地图不见了？[/b]旧存档要按上面第三步另外启用，小地图和本 MOD 都要勾。如果 MOD 刚更新，可能是 Steam 还在审核，等一阵子就会回来。
+[b]单独装有用吗？[/b]没有。工具栏上只会有一个看通知记录的铃铛，功能都来自需要它的 MOD。
+[b]工具栏挡住画面？[/b]右键猫娘，可以调淡、改成横排或方格，也能选「工具栏设置...」隐藏不要的按钮。
+[b]不想看更新要点？[/b]「游戏选项」→「模组」→「Minidoracat 家族界面」，取消勾选「显示 MOD 更新概要」。
+[b]功能坏了去哪反馈？[/b]到那个 MOD 的页面，例如小地图不显示就到小地图那页。不确定就把 console.txt 发到 Discord 或 QQ 群问。
 
-[h2]🖥️ 加载顺序与多人设置[/h2]
-MOD 列表中排在[b]所有依赖它的 MOD 之前[/b]。多人服务器与客户端都要安装，服务器 ini 加上 [b]Mods=[/b]MinidoracatUIFor42 与 [b]WorkshopItems=[/b]3789836701。
+[h2]➕ 还有这些[/h2]
+通知记录保留本次游戏最近 100 条；通知位置可以移动；工具栏用键盘和手柄也能操作；服主可以把猫娘换成斯皮福或箭头。
+给 MOD 作者：[url=https://github.com/Minidoracat/MinidoracatUIFor42]源代码与文档（GitHub）[/url]｜[url=https://github.com/Minidoracat/MinidoracatUIFor42/blob/main/docs/DOCK_API.md]把你的按钮加进工具栏（英文）[/url]
 
-[h2]⚠️ 出问题该去哪反馈[/h2]
-这页只处理界面库本身。地图不显示、某个功能不正常或报错，请到[b]那个 MOD 的页面[/b]反馈（例如小地图的 MOD 地图不显示，请到 MiniMap 或 MOD Maps 页）；其他作者的 MOD 出错请找该作者。不确定是哪个 MOD 时，附上 console.txt 到 Discord 询问。
+[h2]📦 选装与语言[/h2]
+加载顺序：排在所有需要它的 MOD 前面。
+只要存档里还有 MOD 需要它，就不要移除。移除前先看那些 MOD 页面的警告，例如多人存档用过 Knox Pass，两个都要留着。
+界面语言：繁體中文、简体中文、English、日本語、한국어、Русский、Español、Português、Türkçe、Français、Polski、Deutsch（翻译有问题请反馈）
 
-🛠️ [b]给 MOD 开发者：[/b]主题色板、圆角皮肤、共用图标、窗口与控件、虚拟列表与版本化 API 的说明与源代码在 [url=https://github.com/Minidoracat/MinidoracatUIFor42]GitHub[/url]。其他作者的 MOD 也可以把自己的按钮加进工具栏，写法见[url=https://github.com/Minidoracat/MinidoracatUIFor42/blob/main/docs/DOCK_API.md]工具栏指南（英文）[/url]。
-
-[h2]🔗 Minidoracat 全系列[/h2]
-其他作品都在[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat 全系列收藏[/url]，按需自选订阅。
-作者的服务器：[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Minidoracat B42 PVE 服务器 MOD 合集[/url]（台湾主机、纯 PVE）。
-
-[h2]💬 反馈与交流[/h2]
-[list]
-[*] [b]QQ交流群：[/b]1131095572（MOD问题反馈、更新通知）
-[*] [url=https://github.com/Minidoracat/MinidoracatUIFor42/issues]GitHub Issues[/url]
-[*] [url=https://discord.gg/Gur2V67]Discord[/url]
-[/list]
-
-[h2]☕ 支持作者[/h2]
-觉得有帮助的话，请在这页点个 👍 赞、到 GitHub 给个 ⭐ 星星，让更多玩家找得到它。
-MOD 永远免费，源代码公开在 GitHub。喜欢的话可以请我喝杯咖啡，赞助会用在服务器与 MOD 开发上。
-[url=https://ko-fi.com/minidoracat][img]https://raw.githubusercontent.com/Minidoracat/workshop-resources/refs/heads/main/badges/badge_kofi.png[/img][/url] [url=https://github.com/Minidoracat/MinidoracatUIFor42][img]https://raw.githubusercontent.com/Minidoracat/workshop-resources/refs/heads/main/badges/badge_github.png[/img][/url]
-
-[b]#Minidoracat[/b]
+🔗 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat 全系列合集[/url]｜[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]作者的服务器 MOD 合集[/url]（台湾主机、纯 PVE）
+💬 QQ交流群：1131095572（MOD问题反馈、更新通知）｜[url=https://github.com/Minidoracat/MinidoracatUIFor42/issues]反馈问题（GitHub）[/url]｜[url=https://discord.gg/Gur2V67]Discord[/url]
+☕ 觉得有帮助，请在这页点个 👍 赞。MOD 永远免费，也可以[url=https://ko-fi.com/minidoracat]请我喝杯咖啡[/url]。
 
 Workshop ID: 3789836701
 Mod ID: MinidoracatUIFor42

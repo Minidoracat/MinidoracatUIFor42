@@ -1,61 +1,52 @@
 version=1
 id=3789836701
 title=[B42] UI Library by Minidoracat
-description=[h1]🎨 Minidoracat UI Library[/h1]
-description=[h3]By Minidoracat[/h3]
+description=[b]If a mod you want to play lists this as required, subscribe to it and enable it too.[/b]
+description=It is the interface shared by MiniMap, AutoDrive and other mods, with nothing to set up. If none of your mods need it, skip it.
 description=
-description=[hr][/hr]
+description=[img]https://images.steamusercontent.com/ugc/15810250888293314330/04CCB3CE2D8C6E8E18FBB3B8F39F2CD400B958CE/[/img]
+description=[i]Click the catgirl to unfold the buttons of your Minidoracat mods, and click again to fold them away.[/i]
 description=
-description=A [b]required UI library[/b] shared by Minidoracat mods. It [b]adds no gameplay content by itself[/b]; everything you see comes from the mods that depend on it.
+description=Requires: no other mods | Works in singleplayer and multiplayer | Can be added to an existing save
 description=
-description=✨ [b]Family toolbar[/b]: the buttons of all family mods sit in one collapsible vertical strip; press the "." key to open it. Right-click its handle to make it translucent while idle and to choose which buttons it shows.
+description=[h2]✨ Three things it does[/h2]
+description=[h3]One toolbar for every button[/h3]
+description=Buttons from MiniMap, Notice Board, Economy and more sit in one strip. The "." key opens it too, and you can drag the whole strip anywhere.
 description=
-description=✨ [b]Settings protection[/b]: when the game wipes mod settings (for example after pressing Apply in the main-menu options), family mods that use this library put their own settings back the next time you play.
+description=[h3]Brings back wiped settings[/h3]
+description=The game sometimes wipes mod settings, for example after you press Apply in the main-menu options. Mods that support the backup restore missing options the next time you play.
 description=
-description=✨ [b]Update notes[/b]: after a family mod updates, a short note in your language appears once at the top right, and you can turn it off in the options.
+description=[h3]Tells you what's new[/h3]
+description=When a supported mod has a new update note, it appears once at the top right as you enter the game, in your language. A first install shows none.
 description=
-description=✨ [b]Window controls[/b]: in mods that opt in, windows can open without interrupting your typing. Click inside to use them.
+description=[h2]🚀 Getting started[/h2]
+description=[olist]
+description=[*] [b]Subscribe:[/b] the mod you want to play and everything it requires (AutoDrive also needs MiniMap, for example)
+description=[*] [b]New game:[/b] main menu > MODS > enable all of them
+description=[*] [b]Existing save:[/b] LOAD > select the save > MORE... > Choose Mods... > enable all of them
+description=[*] [b]Server:[/b] in the ini, add MinidoracatUIFor42 to Mods= and 3789836701 to WorkshopItems=, plus the other required mods
+description=[/olist]
 description=
-description=[h2]📦 Who needs it[/h2]
-description=Subscribe if you use any of these mods or another mod that lists this library under Required Items. Requires Build 42.23.0 or later; works in singleplayer and multiplayer.
-description=[list]
-description=[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3763913359]Minidoracat MiniMap[/url] (its add-ons such as MOD Maps, Zones and MOD Compatibility need it indirectly through MiniMap)
-description=[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792675881]Minidoracat MiniMap - AutoDrive[/url]
-description=[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3779823349]Minidoracat Cleaner[/url]
-description=[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3789836823]Minidoracat Notice Board[/url]
-description=[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3801482125]Minidoracat Economy[/url]
-description=[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3812410742]Minidoracat Vehicle Spawn Control[/url]
-description=[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]
-description=[/list]
-description=[list]
-description=[*] [b]Add/remove mid-save:[/b] safe either way; when removing it, also remove every mod that requires it
-description=[*] [b]Languages:[/b] 繁體中文, 简体中文, English, 日本語, 한국어, Русский, Español, Português, Türkçe, Français, Polski, Deutsch (please report any translation issues)
-description=[/list]
+description=[h2]❓ Common questions[/h2]
+description=[b]How do I install it?[/b] Check what the mod you want to play requires, subscribe to all of it, then enable it with the steps above.
+description=[b]My minimap disappeared after I installed this?[/b] Existing saves need it enabled separately: go through step 3 and check that both MiniMap and this mod are ticked. If a mod was just updated, Steam may still be reviewing it, and it comes back after a while.
+description=[b]Does it do anything on its own?[/b] No. You only get a toolbar with a bell for past notifications. The features come from the mods that need it.
+description=[b]The toolbar is in my way?[/b] Right-click the catgirl to fade it or switch to a row or grid. "Toolbar settings..." hides the buttons you don't want.
+description=[b]Don't want the update notes?[/b] OPTIONS > MODS > Minidoracat UI, then untick "Show mod update notes".
+description=[b]Where do I report a broken feature?[/b] On that mod's own page: if the minimap doesn't show, use the MiniMap page. Not sure which mod it is? Ask on Discord with your console.txt.
 description=
-description=[h2]🖥️ Load order & multiplayer[/h2]
-description=Place it [b]above every mod that depends on it[/b] in your mod list. On multiplayer, both server and clients need it: add [b]Mods=[/b]MinidoracatUIFor42 and [b]WorkshopItems=[/b]3789836701 to the server ini.
+description=[h2]➕ Also included[/h2]
+description=A history of the last 100 notifications from this session; notifications you can move; a toolbar that works with keyboard and controller; server owners can swap the catgirl for Spiffo or an arrow.
+description=For mod authors: [url=https://github.com/Minidoracat/MinidoracatUIFor42]source and docs (GitHub)[/url] | [url=https://github.com/Minidoracat/MinidoracatUIFor42/blob/main/docs/DOCK_API.md]add your own button to the toolbar[/url]
 description=
-description=[h2]⚠️ Where to report problems[/h2]
-description=This page only covers the library itself. If a map doesn't show, a feature misbehaves or an error pops up, please report it on [b]that mod's page[/b] (e.g. mod maps missing on the minimap → MiniMap or MOD Maps page); errors from other authors' mods go to those authors. Not sure which mod it is? Ask on Discord with your console.txt.
+description=[h2]📦 Optional mods and languages[/h2]
+description=Load order: above every mod that needs it.
+description=Keep it as long as any mod in your save needs it. Before removing anything, read the warnings on those mods' pages. For example, a multiplayer save that has used Knox Pass must keep both.
+description=Languages: 繁體中文, 简体中文, English, 日本語, 한국어, Русский, Español, Português, Türkçe, Français, Polski, Deutsch (please report translation issues)
 description=
-description=🛠️ [b]For mod developers:[/b] theme palettes, rounded skins, shared icons, windows and controls, virtual lists and the versioned API are documented with the source on [url=https://github.com/Minidoracat/MinidoracatUIFor42]GitHub[/url]. Mods by other authors can add their own button to the toolbar: see the [url=https://github.com/Minidoracat/MinidoracatUIFor42/blob/main/docs/DOCK_API.md]toolbar guide[/url].
-description=
-description=[h2]🔗 More Minidoracat mods[/h2]
-description=All my mods are in the [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat Mods for B42 collection[/url] — pick what you need.
-description=Author's server: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Minidoracat B42 PVE Server mod collection[/url] (hosted in Taiwan, pure PVE).
-description=
-description=[h2]💬 Feedback & community[/h2]
-description=[list]
-description=[*] [url=https://github.com/Minidoracat/MinidoracatUIFor42/issues]GitHub Issues[/url]
-description=[*] [url=https://discord.gg/Gur2V67]Discord[/url]
-description=[/list]
-description=
-description=[h2]☕ Support the author[/h2]
-description=If this helped, a 👍 on this page and a ⭐ on GitHub help other players find it.
-description=The mod is free and always will be, and the source code is open on GitHub. If you enjoy it, consider buying me a coffee - tips go straight into servers and mod development.
-description=[url=https://ko-fi.com/minidoracat][img]https://raw.githubusercontent.com/Minidoracat/workshop-resources/refs/heads/main/badges/badge_kofi.png[/img][/url] [url=https://github.com/Minidoracat/MinidoracatUIFor42][img]https://raw.githubusercontent.com/Minidoracat/workshop-resources/refs/heads/main/badges/badge_github.png[/img][/url]
-description=
-description=[b]#Minidoracat[/b]
+description=🔗 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]All Minidoracat mods[/url] | [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Mod collection of the author's server[/url] (hosted in Taiwan, pure PVE)
+description=💬 [url=https://github.com/Minidoracat/MinidoracatUIFor42/issues]Report a problem (GitHub)[/url] | [url=https://discord.gg/Gur2V67]Discord[/url]
+description=☕ If it helps, please leave a 👍 on this page. The mod is always free; you can also [url=https://ko-fi.com/minidoracat]buy me a coffee[/url].
 description=
 description=Workshop ID: 3789836701
 description=Mod ID: MinidoracatUIFor42
