@@ -15,6 +15,8 @@
 
 [h3]有新的更新重點就通知你[/h3]
 支援的 MOD 有新重點時，進遊戲會在右上角跳一次，用你的語言寫。第一次安裝不會跳。
+[img]https://images.steamusercontent.com/ugc/13662762521840561890/98CA4FFFE86B07B155AED54A0174D8D214D31468/[/img]
+[i]圖中是自動駕駛跳出的通知。消失後，點工具列的鈴鐺還能回頭看。[/i]
 
 [h2]🚀 怎麼開始[/h2]
 [olist]
@@ -33,7 +35,7 @@
 [b]功能壞了去哪回報？[/b]到那個 MOD 的頁面，例如小地圖不顯示就到小地圖那頁。不確定就把 console.txt 傳到 Discord 問。
 
 [h2]➕ 還有這些[/h2]
-通知紀錄留著這次遊戲最近 100 則；通知位置可以自己移；工具列用鍵盤和手把也能操作；服主可以把貓娘換成 Spiffo 或箭頭。
+通知紀錄只留這次遊戲最近 100 則；通知位置可以自己移；工具列用鍵盤和手把也能操作；服主可以把貓娘換成 Spiffo 或箭頭。
 給 MOD 作者：[url=https://github.com/Minidoracat/MinidoracatUIFor42]原始碼與文件（GitHub）[/url]｜[url=https://github.com/Minidoracat/MinidoracatUIFor42/blob/main/docs/DOCK_API.md]把你的按鈕加進工具列（英文）[/url]
 
 [h2]📦 選裝與語言[/h2]

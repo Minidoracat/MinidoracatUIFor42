@@ -1,1 +1,3 @@
 gif/ui-toolbar.gif
+gif/toast-bell-en.gif
+gif/toast-bell-zh.gif
