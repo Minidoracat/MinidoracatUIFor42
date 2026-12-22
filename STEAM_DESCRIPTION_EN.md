@@ -16,7 +16,7 @@ The game sometimes wipes mod settings, for example after you press Apply in the 
 [h3]Tells you what's new[/h3]
 When a supported mod has a new update note, it appears once at the top right as you enter the game, in your language. A first install shows none.
 [img]https://images.steamusercontent.com/ugc/17949860993959523445/C3B507B0882B91B540B48318032A3801615E914D/[/img]
-[i]These notifications come from AutoDrive. Once ones like these are gone, the bell on the toolbar still shows them.[/i]
+[i]These notifications come from AutoDrive. After they disappear, click the bell on the toolbar to read them again.[/i]
 
 [h2]🚀 Getting started[/h2]
 [olist]
