@@ -869,7 +869,8 @@ MinidoracatUI.v1 = {
     --         NavList 列尾鎖頭 items[i].lock（Widgets/NavList.lua，navListLock）
     -- rev 32：可縮放視窗動態調整下限、選用被動開窗（Widgets/Window.lua，windowMinSize、windowPassive）
     -- rev 33：TextField 選用數字置中（Widgets/Controls.lua，textFieldCenterNumbers）
-    API_REVISION = 33,
+    -- rev 34：danger 模態確認框開窗就停在「取消」，Enter 不再直接確認（Widgets/Window.lua，dialogDangerCancel）
+    API_REVISION = 34,
     CAPABILITIES = {
         theme = true,
         skin = true,
@@ -928,6 +929,7 @@ MinidoracatUI.v1 = {
         windowMinSize = false,    -- rev 32：Window:setMinSize
         windowPassive = false,    -- rev 32：Window.new 的 opts.passive（需要 Focus）
         textFieldCenterNumbers = false, -- rev 33：TextField.new 的 opts.centerNumbers
+        dialogDangerCancel = false, -- rev 34：danger 模態框預設停在取消（Widgets/Window.lua，與 dialog 同檔）
     },
     Theme = Theme,
     Skin = Skin,

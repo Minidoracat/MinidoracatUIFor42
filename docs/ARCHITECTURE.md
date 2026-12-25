@@ -48,7 +48,7 @@ graph LR
 MinidoracatUI.v1 = {
     VERSION      = "0.5.0",   -- 發布字串，僅供顯示（定版 commit 時才與 modversion 同步）
     API_MAJOR    = 1,          -- 不相容變更 → 開新 MOD ID，此值永不 +1
-    API_REVISION = 33,         -- additive 變更單調遞增；consumer 宣告最低需求
+    API_REVISION = 34,         -- additive 變更單調遞增；consumer 宣告最低需求
                                -- rev 1：首發｜rev 2：Icons｜rev 3：painters/assets｜rev 4：art icons｜rev 5：Toast maxLines｜rev 6：導覽圖示｜rev 7：現代控制元件｜rev 8：車輛／標記圖示＋ColorPicker｜rev 9：Slider（ColorPicker 的 R/G/B 改滑桿）｜rev 10：Focus 鍵盤＋手把焦點｜rev 11：收編 Economy 的日期／表格／篩選列／物品挑選／候選輸入＋共用基礎（Text.fit、Skin.arrow、chip Button、TextField 尺寸與 clearButton、theme.alpha）｜rev 12：textDisabled 停用對比、Tabs 停用、焦點說明位置 captionSide、FilterBar 的 dateToggle／kindsDropdown／sortInHeader｜rev 13：家族工具列 Dock（§3.16）｜rev 14：Dropdown（§3.17）、12 個幾何圖示（§3.6）、onAccent／titleText／titleMuted token（§3.2）、Button／Window 的 Texture 圖示與 Button:setIcon（§3.7）｜rev 15：可選圓角（Skin 半徑形狀 round3／6／10／20、Skin.shapeOf、theme 的 radius／controlRadius／buttonShape／font，§3.2、§3.3）｜rev 16：ScrollPanel 捲動容器（§3.18）、UI.Text.wrap（§3.4）、TextField:setInvalid（§3.7）、control:focusLabel() 與 Focus 的捲動容器接線（§3.10）｜rev 17：NavList 分組側欄導覽（§3.19）、SliderRow 標籤＋滑桿＋數值列（§3.20）、Preview 效果預覽框（§3.21）、Checkbox／Slider 的 tooltip（§3.7）、斷行禁則補全形 ％ ～ 與日文小寫假名、長音（§3.4）、watch／zone 圖示（§3.6）、scrollTo 與焦點框可見判定看 focusRect（§3.10、§3.18）｜rev 18：warning token（§3.2）、斷行禁則補法文標點前後與數字和中日韓單位之間的空白（§3.4）、Window／Dialog 的 opaque 不透明本體（§3.7）與跟著它的彈出清單（opaquePopup）、Skin.solidFill（§3.3）｜rev 19：Toast 標題換行，最多兩行（§3.4）｜rev 20：ItemPicker 宇宙的 name 含車輛零件的車型（§3.14）｜rev 21：Toast 右上固定一欄與玩家位置、紀錄、預設 5 秒與游標暫停；通知紀錄視窗、移動模式與 Dock 入口（toastHistory）；bell 圖示（§3.4、§3.6、§3.16）
                                -- ｜rev 22：TileGrid 方格清單（§3.22）、card token（§3.2）｜rev 23：ModOptionsBackup 設定備份與逐筆補回（§3.23）｜rev 24：WhatsNew 更新概要通知（§3.24）｜rev 25：ItemPicker 多選模式（§3.14）｜rev 26：Dialog 不擋操作（opts.modal／anchor，§3.7）｜rev 27：Dock 玩家設定（閒置時不透明度、入口顯示、設定視窗、鍵盤把手、register 回原因、溢出換行，§3.16）｜rev 28：TextField 同步的 onTextChange、Tabs 逐項提示（§3.7）、NavList 截字列的全名提示（§3.19）、Icons `undo`（§3.6）
                                -- ｜rev 29：Toast 寬度跟字型大小放大、`Toast.currentWidth()`（§3.4）｜rev 30：NavList 列尾分段選擇（§3.19）
@@ -56,6 +56,7 @@ MinidoracatUI.v1 = {
                                --   NavList 列尾鎖頭 items[i].lock（§3.19）
                                -- ｜rev 32：Window 動態下限及被動開窗（§3.7）
                                -- ｜rev 33：TextField 選用數字置中（§3.7）
+                               -- ｜rev 34：danger 模態確認框開窗就停在「取消」，Enter 不再直接確認（§3.7）
     CAPABILITIES = {           -- 功能探測（分期發布的相容手段）
         theme        = true,
         skin         = true,
@@ -111,6 +112,7 @@ MinidoracatUI.v1 = {
         windowMinSize = false, -- rev 32：Window:setMinSize
         windowPassive = false, -- rev 32：Window.new 的 passive 選項
         textFieldCenterNumbers = false, -- rev 33：TextField 的 centerNumbers 選項
+        dialogDangerCancel = false, -- rev 34：danger 模態框預設停在取消（Widgets/Window.lua，與 dialog 同檔）
     },
     Theme = <module>,
     Skin  = <module>,          -- 正式繪製 API（fill/border/dot/fits/toggle/slider/arrow），adapter 直接取用（§3.3）
@@ -265,6 +267,8 @@ local ok = UI ~= nil and UI.API_MAJOR == 1 and UI.API_REVISION >= 1
 --   end
 -- rev 33：只讓份數等數字欄置中，舊版維持靠左。
 --   opts.centerNumbers = (UI.API_REVISION or 0) >= 33 and UI.CAPABILITIES.textFieldCenterNumbers
+-- rev 34：危險確認框（danger、模態、有取消鈕）開窗就停在「取消」，consumer 不用改。自己補過「開框後把焦點框移到取消」的留著也沒事；
+-- 要拿掉就先看旗標：if not UI.CAPABILITIES.dialogDangerCancel then ... end
 -- ok == false → 走 adapter 的直角退回，不帶半套狀態運行
 ```
 
@@ -488,7 +492,7 @@ UI.Icons.draw(element, name, x, y, size, color, alpha) -- boolean：true＝已�
 
 **rev 28 復原**：新增 `undo`（`mui_icon_undo.png`：左上實心箭頭朝左、上橫線、右半圈、下橫線，↶ 形；不是整圈，和 `reload` 一眼分得開；箭頭比 `reload` 的大，16px 下看得出尖端）；同一套程序化描邊與 `ICON_SPECS` 探針，幾何圖示共 36 張。首個用途：自由建造的復原鈕。
 
-### 3.7 現代控制元件（API rev 7；rev 11、rev 12、rev 14、rev 15、rev 16、rev 17、rev 26、rev 28、rev 32、rev 33 擴充）
+### 3.7 現代控制元件（API rev 7；rev 11、rev 12、rev 14、rev 15、rev 16、rev 17、rev 26、rev 28、rev 31、rev 32、rev 33、rev 34 擴充）
 
 使用者決定家族 UI 不再用 vanilla 的 `ISCollapsableWindow`／`ISButton`／`ISModalDialog`／`ISTickBox`／`ISScrollingListBox` 外觀（§0）。rev 7 提供六個元件：外觀全由 theme token＋Skin 自繪（貼圖缺失退直角、icon 缺失退文字），vanilla 只負責輸入與事件。首個 consumer：VehicleManager 車隊視窗。
 
@@ -520,12 +524,13 @@ UI.Icons.draw(element, name, x, y, size, color, alpha) -- boolean：true＝已�
 - **Window × ISLayoutManager**：`ISLayoutManager.RegisterWindow(name, UI.Window, win)`——存讀回呼取自第二參數、以 `funcs.RestoreLayout(target, name, layout)` 呼叫（`ISLayoutManager.lua:6-13,99-113`），故直接傳 `UI.Window`。存 x／y，`resizable` 時另存寬高；讀回後夾最小值、尺寸有變時呼叫 `onResize`，最後 clamp；不讀寫 `visible`。
 - **Dialog**：模態（預設）時先加全螢幕 guard（吃掉所有滑鼠事件、半透明黑底）再加置中視窗，兩者都在 `addToUIManager()` 後設原生 alwaysOnTop（加入順序決定視窗在 guard 之上，`UIManager.java:544-556`）。內文依寬度換行（支援 `\n`，斷行規則見 §3.4），高度依行數自動；`input={text?,placeholder?,onlyNumbers?}` 時在內文下放 TextField 並自動 focus。按鈕靠右：confirm（`danger` 則 danger，否則 primary）＋cancel（normal；省略 `cancelText`＝單鈕提示框），每顆至少 80px。按鈕、關閉鈕、Enter／Esc、`UI.Dialog.close` 全走同一收尾：只回呼一次、移除 guard 與視窗（`removeFromUIManager`）。同時只允許一個，新開先以 cancel 關舊的。
 - **框寬（rev 31，`CAPABILITIES.dialogFit`；不帶新欄位也生效）**：按鈕先建好量寬，框寬＝max(`opts.width` 或預設寬, 確認＋間距 8＋取消＋兩側內距 12)，再夾到畫面寬（`getCore():getScreenWidth()`）；內文照這個最後的寬換行。預設寬：字高 ≤ 16（原版字型大小 1）是 360，更大時內寬照字高等比放大（`336 × 字高 ／ 16`，一行的字數跟字型大小 1 差不多；原則同 Toast rev 29，但不乘餘量、夾到整個畫面寬，框可以貼齊左右緣；CatLang 這類字高 > 16 的字型在字型大小 1 也會變寬）；consumer 給的 `width` 不放大，只當下限（自己照字級算過寬的 consumer 不會被放大兩次）。夾到畫面寬後按鈕列仍放不下時改上下疊：取消在上、確認在下（Tab 的閱讀順序同橫排，先到取消），每顆滿內寬，放不下的標題照 Button 規則截字、全名進提示；只有一顆比畫面寬也一樣滿內寬。`anchor = "mouse"` 的「游標落在按鈕列」判斷用上下疊後的整個按鈕區高。框比畫面高時，內文截到放得下的行數、最後一行接 "..."（框高 ≤ 畫面高，按鈕留在畫面內；最少留一行）；全文不另給提示，要放長文的 consumer 自己開可捲動的視窗。按鈕先 `addChild` 再定位：沒有 parent 的元件，原版 `setX`／`setY` 會把座標當螢幕座標夾回畫面（`ISUIElement.lua:188-193,209-220`）。起因：自由建造 RU 960×540、字型大小 5 的確認框，固定 360 寬時取消鈕蓋在確認鈕上，真點「捨棄」點到「繼續規劃」（2026-12-12）。
-- **danger 框的手把預設焦點（rev 31）**：手把玩家開 `danger = true` 且有取消鈕的框時，焦點預設在「取消」（A＝取消、B＝取消，要確認得先移到確認鈕）；沒有取消鈕（單鈕提示）照舊在確認。不是 danger 的框照舊在「確認」。滑鼠不變；鍵盤在焦點框沒亮時不變（模態框 Enter 照舊確認，按下與放開要配對，開框那一下的按鍵不誤觸）。手把接手後焦點框亮在取消，這時鍵盤 Enter／Space 按的是焦點下的取消（Enter 跟焦點框走的既有規則，`Focus.lua` 的 activate）。
-- **Enter／Esc（不 monkeypatch）**：視窗 `setWantKeyEvents(true)`，以 `onKeyPress`／`onKeyRelease`／`isKeyConsumed` 接原生 key 派送（`UIElement.java:2174-2217`，同原版 `ISBuildWindow.lua:16-21,355`）。放開必須配對到同一 dialog 收過的按下，避免「按 Enter 開窗、放開就確認」；關閉後 `isKeyConsumed` 仍回 true，同一個 Esc 不漏給後面的視窗。輸入框有焦點時 key 事件不進 UIManager（`GameKeyboard.java:32-43`），Enter 改由原生 `onCommandEntered`（`UITextBox2.java:841-845`）確認；此時 Esc 由原生輸入框處理、不經 dialog（實機行為待下游聯測確認），輸入框失焦後 Esc 才取消。
+- **danger 框的手把預設焦點（rev 31）**：手把玩家開 `danger = true` 且有取消鈕的框時，焦點預設在「取消」（A＝取消、B＝取消，要確認得先移到確認鈕）；沒有取消鈕（單鈕提示）照舊在確認。不是 danger 的框照舊在「確認」。手把接手後焦點框亮在取消，這時鍵盤 Enter／Space 按的是焦點下的取消（文字焦點不在輸入框時；Enter 由 Dialog 的 `onKeyRelease` 跟著焦點框走，Space 走 `Focus.lua` 的 activate）。鍵盤滑鼠玩家的規則見下一條（rev 34）。
+- **danger 框的鍵盤預設（rev 34，`CAPABILITIES.dialogDangerCancel`；呼叫方式不變）**：`danger = true`、模態、有取消鈕的框，鍵盤滑鼠玩家開窗時焦點框也亮在「取消」：直接按 Enter／Space＝取消，要確認得用 Tab 移到確認鈕再按，或用滑鼠點（滑鼠照舊一下）。Enter **按下和放開時焦點框都亮在「確認」才確認**；焦點框沒亮時（點過框的空白處會收掉焦點框、輸入框按過 Esc）、按住 Enter 時移了焦點框、放開的不是剛按下的那顆 Enter，這次都只把焦點框放回「取消」，不確認也不關框。焦點框沒亮時按 Space 也只放回「取消」：Focus 還記著原來那顆，不能按到看不見的「確認」。有輸入框時開窗的文字焦點照舊在輸入框（要先打字），框內按 Enter 不送出，只把焦點框移到「取消」；同一次按住由 Focus 的 settle 請引擎吞掉，不會接著按到「取消」（§3.10）。Focus 缺席時沒有焦點框可停，Enter 不做事，用滑鼠或 Esc。不變的：非 danger、單鈕提示框（Enter＝確認）、非模態框（焦點框沒亮時 Enter 留給遊戲，有輸入框時 Enter 照舊送出）、手把。原因：焦點框沒亮時 Enter 會直接確認，手滑多按一次就做掉不能回復的事（使用者 2026-12-25 選定）。舊框架（rev 33 以前）要自己防的 consumer，在 `Dialog.show` 之後呼叫 `UI.Focus.focusControl(dialog._cancel, true)`，新框架上重複呼叫無害。
+- **Enter／Esc（不 monkeypatch）**：視窗 `setWantKeyEvents(true)`，以 `onKeyPress`／`onKeyRelease`／`isKeyConsumed` 接原生 key 派送（`UIElement.java:2174-2217`，同原版 `ISBuildWindow.lua:16-21,355`）。放開必須配對到同一 dialog 收過的按下，避免「按 Enter 開窗、放開就確認」；關閉後 `isKeyConsumed` 仍回 true，同一個 Esc 不漏給後面的視窗。輸入框有焦點時 key 事件不進 UIManager（`GameKeyboard.java:32-43`），Enter 改由原生 `onCommandEntered`（`UITextBox2.java:841-845`）確認（danger 模態框例外，見上一條）；此時 Esc 由原生輸入框處理、不經 dialog（實機行為待下游聯測確認），輸入框失焦後 Esc 才取消。
 - **不擋操作（rev 26，`CAPABILITIES.dialogModeless`）**：`modal = false` 時不建 guard（`dialog._guard` 是 nil、UIManager 裡沒有 `MinidoracatUIDialogGuard`），畫面不變暗，框外的點擊照常進遊戲（原版攻擊、瞄準看 `Mouse.isButtonDownUICheck`，游標在 UI 元素上就當沒按，`Mouse.java:94-103`、`UIManager.java:680-681`；guard 會把整個畫面變成 UI）。框照舊 alwaysOnTop、同時只允許一個、收尾路徑相同（沒有 guard 就不移除）。收尾先把「目前的框」清掉、移除視窗，再回呼 `onResult`：consumer 會在回呼裡開下一個框。鍵盤：Esc 照舊取消並消耗；Enter／NumpadEnter **只在按下時焦點框亮著**（Tab 選到按鈕、手把接手）才收，放開時按焦點下的鈕並消耗，焦點框沒亮時按下與放開都不消耗、不確認——Enter 是原版開聊天的鍵（`keyBinding.lua:320-321`）；每次按下重新判定，放開跟著按下（按下時收了，放開前焦點框不見也照樣消耗、不確認）。其他鍵照 Focus（§3.10）：焦點框沒亮時方向鍵、Space 不消耗；Tab 照一般 Window 把焦點框帶進框並消耗（原版 Tab 只用在家具搬運與擺放的模式切換）。手把與模態框（預設）的行為不變。
 - **開在游標旁（rev 26）**：`anchor = "mouse"` 時框的中心對準 `getMouseX()`／`getMouseY()`（取整；每次讀全域，不快取），在 `Dialog.show` 裡先夾回畫面；夾回後游標落在按鈕列（只會發生在夾到下緣）時，改把框的下緣放在游標上方 `ANCHOR_GAP` 處（再夾回畫面）；游標上方放不下整個框時不移（rev 31：夾到上緣後游標可能換到另一顆鈕上，上下疊時確認鈕滿寬，最容易對上），游標照舊落在按鈕列。原因：consumer 連著開框時第二個框開在剛按過的位置，夾到下緣時按鈕列正好在游標下，雙擊會一次按掉兩個框（確認鈕靠右，右下角最容易對上）。沒帶 `anchor` 照舊整個畫面置中；之後每幀照舊 `clampToScreen`。分割畫面時置中、夾回與 rev 31 的框寬上限都以整個畫面為準（不是玩家自己那塊）：Window 開窗時手把一律接玩家 0（`Focus.takeJoypad(win, 0)`），焦點狀態也只有一份，只把框搬到第 2–4 位玩家的那塊，手把焦點仍在玩家 0，比置中更糟；要做得先讓 Window／Focus 認得開窗的玩家（2026-12-12 評估）。
 
-**載入與能力**：`Widgets/Controls.lua` 與 `Widgets/Window.lua` 各自檔頭自檢 facade（缺席即 return）；Controls 另需原生 `ISButton`／`ISTextEntryBox`。Window.lua 自行 `pcall(require, "MinidoracatUI/Widgets/Controls")` 與 `pcall(require, "MinidoracatUI/TextWrap")`，任一仍缺時只掛 Window（`window=true`、`dialog=false`、`dialogModeless=false`、`dialogFit=false`），不依賴檔名排序。
+**載入與能力**：`Widgets/Controls.lua` 與 `Widgets/Window.lua` 各自檔頭自檢 facade（缺席即 return）；Controls 另需原生 `ISButton`／`ISTextEntryBox`。Window.lua 自行 `pcall(require, "MinidoracatUI/Widgets/Controls")` 與 `pcall(require, "MinidoracatUI/TextWrap")`，任一仍缺時只掛 Window（`window=true`、`dialog=false`、`dialogModeless=false`、`dialogFit=false`、`dialogDangerCancel=false`），不依賴檔名排序。
 
 **rev 11 擴充**（Economy 元件收編的共用基礎；既有簽章與預設外觀不變）
 - **Button `style="chip"`**：`pill` 形狀（`Skin.fits` 不夠大時 fill／border 自己退直角）。未啟用＝只畫 border、字 `textMuted`，hover 補 hover 底並改 `text` 字；啟用（`active`）＝`selected` 底＋`accent` 框與字＋底部 2px `accent` 底線（同 Tabs 選中；左右內縮 `min(高/2, 寬/4)`，選中不只靠顏色）；按下沿用 selected 疊層、停用字見下方 rev 12。`opts.active`／`setActive(b)`／`isActive()` 對任何樣式都可呼叫，但**只有 chip 會畫出 active 狀態**；`setActive` 不回呼、不影響 enable。
@@ -626,7 +631,7 @@ UI.Icons.draw(element, name, x, y, size, color, alpha) -- boolean：true＝已�
 
 **可見判定**：目標要自己可見、仍掛在父元件上、父元件也一樣（同 `UIElement.java:1798-1805`），但不要求頂層已在 UIManager 清單——`addToUIManager` 只排進 `toAdd`，下一次 `UIManager.update` 才加入（`UIManager.java:111-116,501-505`），開窗同一段程式裡原生 `isReallyVisible()` 對整個新視窗都答 false，手把接手與 Dialog 預設「確認」會落空。原生答 true 直接用（每幀路徑），答 false 才沿 Lua 父鏈重判。
 
-**Window／Dialog 接線**：Window 是 root（class 方法轉發全部 hooks、`render` 最後畫焦點框、`setWantKeyEvents(true)`），`setVisible`／`addToUIManager` 一般顯示時（被動窗例外見 §3.7） `onFocus`＋`takeJoypad(win, 0)`、隱藏時 `releaseJoypad`＋`clear`；LB／RB 切換視窗內第一個分頁列。Dialog 的 Enter／Esc 配對邏輯不變，焦點框在其他按鈕上時 Enter 按那一顆；手把玩家開啟時焦點預設在「確認」，`danger` 框在「取消」（rev 31）。Focus 缺席（舊框架或載入失敗）時 Window／Dialog 照常，只是沒有鍵盤導覽與手把。
+**Window／Dialog 接線**：Window 是 root（class 方法轉發全部 hooks、`render` 最後畫焦點框、`setWantKeyEvents(true)`），`setVisible`／`addToUIManager` 一般顯示時（被動窗例外見 §3.7） `onFocus`＋`takeJoypad(win, 0)`、隱藏時 `releaseJoypad`＋`clear`；LB／RB 切換視窗內第一個分頁列。Dialog 的 Enter／Esc 配對邏輯不變，焦點框在其他按鈕上時 Enter 按那一顆；手把玩家開啟時焦點預設在「確認」，`danger` 框在「取消」（rev 31）；鍵盤滑鼠玩家的 `danger` 模態框也在「取消」（rev 34，§3.7）。Focus 缺席（舊框架或載入失敗）時 Window／Dialog 照常，只是沒有鍵盤導覽與手把。
 
 **非目標**：不攔截沒有焦點框時的遊戲按鍵；不做全域熱鍵；按鍵消耗只擋 UI／Lua key 事件，不擋以按住狀態判斷的角色移動（`GameKeyboard.java:96-134`），所以導覽鍵選方向鍵與 Tab，不佔 WASD。
 
@@ -1098,6 +1103,7 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
 | API rev 31 確認框放得下按鈕 | Dialog 框寬至少放得下按鈕列、預設寬跟字高放大、夾畫面寬、放不下就上下疊；danger 框手把預設在取消（§3.7）；NavList 列尾鎖頭 `lock`（§3.19） | `scripts/test_rev31.lua`（見 §7）；ui-e2e `dialog-fit-sp`（RU／DE、字型大小 5、960×540 的長按鈕框與上下疊）；借跑自由建造 `planui-sp` 的捨棄確認 |
 | API rev 32 視窗尺寸與輸入 | 可縮放視窗更新尺寸下限、被動窗等點擊或空閒 Tab 才接手（§3.7） | `scripts/test_rev32.lua`（見 §7） |
 | API rev 33 數字置中 | TextField 的輸入、選取起點、尺寸及錯誤圖示留白（§3.7） | `scripts/test_rev33.lua`（見 §7） |
+| API rev 34 危險確認框停在取消 | danger 模態框鍵盤滑鼠也預設在「取消」，Enter 只有焦點框亮在「確認」時才確認；輸入框的 Enter 先移到「取消」（§3.7） | `scripts/test_rev34.lua`（見 §7）；ui-e2e `dialog-danger-sp`（背景真按鍵） |
 
 首發 Workshop 在 v0.1 完成即可（照 AGENTS.md 發布流程）；每期 `API_REVISION` +1 並更新 `CAPABILITIES`。
 
@@ -1131,7 +1137,7 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
   - rev 9 Slider：原生基底缺席時 `slider` 維持 false；step 以 min 為基準量化與夾限、點擊跳值只回呼一次、拖曳 setCapture 成對（出界仍收 move、放開後不再跟隨）、同值不觸發、silent、滾輪步進與預設 step、disabled 不回應且拖曳中停用解除 capture、format 文字寬度只量一次。
   - rev 10 Focus：Tab 依閱讀順序走、隱藏元件不算、Shift+Tab 以原始按住狀態讀；落在輸入框交出原生文字焦點、在框內 Tab 經 onOtherKey 離開並交還，同一次按住在下一幀不再走第二格（引擎時序模型）、極短點按不請引擎吞鍵、框內 Enter 放手後不被同一次按住重新聚焦且只吞實際按住的 Enter；press／release 都消耗且按住結束後不再認領；Enter 按鈕一次、Space 切換開關、清單方向鍵只呼叫 onHighlight、Enter 呼叫 onSelect、onKey 先拿鍵；點一下方向鍵在每幀 repeat 下只走一列、按住過延遲才連續；分頁右鍵、滑桿右鍵；有焦點框 Esc 收框並消耗、沒有焦點框 Enter／Esc 不消耗；滑鼠 onFocus 不畫框；背景 root 不搶 Tab；Ctrl+C 以框架通知回報；手把開窗接手、下移跳過輸入框文字焦點、清單到邊移出、A 先問 onFocusKey、A、LB、B 關窗還原（原焦點隱藏時還給角色）；Dialog 手把預設「確認」（開窗那一幀還沒進 UIManager 清單也一樣）、A／B 與焦點還原、關掉後下一次輸入回到開啟它的按鈕（手把與鍵盤）、鍵盤 Tab 到取消後 Enter 按取消、無焦點框 Enter 仍確認、輸入框 Enter 確認不漏給後面視窗；焦點下的按鈕被移出目標清單時 Enter 不按它而是搬框；螢幕鍵盤開著時視窗被關（鍵盤一起關、焦點還原、不聚焦看不見的輸入框）；開窗前焦點所在視窗已隱藏時還給角色；自動目標重用同一組 table。
   - 情境十九 rev 11 共用基礎：`Text.fit`（放得下原樣、二分截字、不切開多位元組字元、放不下 `"..."` 回空字串）、`Skin.arrow` 幾何與方向、chip 的 active／hover／按下疊層、Button 依寬度截字與自動 tooltip（手動 tooltip 不被覆寫、`setTooltip(nil)` 交回自動、寬度恢復收掉）、TextField placeholder 依寬度截字與自動 tooltip（同 Button 的四條規則、每幀不重新量測）、TextField `setWidth`／`setHeight` 重排內層與 `clearButton`、`theme.alpha` 乘在 chrome 不乘在文字。
-  - **切片載入器**（`smoke_harness.lua` 檔尾）：依序 `loadfile` `scripts/test_rev11_{date,table,filter,itempicker,autocomplete}.lua`、`scripts/test_rev12.lua`、`scripts/test_wrap.lua`、`scripts/test_rev13_dock.lua`、`scripts/test_rev14.lua`、`scripts/test_rev14_dropdown.lua`、`scripts/test_rev15.lua`、`scripts/test_rev16.lua`、`scripts/test_rev17.lua`、`scripts/test_rev18.lua`、`scripts/test_rev19.lua`、`scripts/test_rev20.lua`、`scripts/test_rev21.lua`、`scripts/test_rev21_dock.lua`、`scripts/test_rev22.lua`、`scripts/test_rev23.lua`、`scripts/test_rev24.lua`、`scripts/test_rev25.lua`、`scripts/test_rev26.lua`、`scripts/test_rev27.lua`、`scripts/test_rev28.lua`、`scripts/test_rev29.lua`、`scripts/test_rev30.lua`、`scripts/test_rev31.lua`、`scripts/test_rev32.lua` 與 `scripts/test_tooltip.lua`，以 `ctx`（`check`、`nearly`、`UI`、`MOD_LUA`、時鐘與共用鍵盤／手把 stub 等，契約見 loader 上方註解）呼叫；每檔 `return` 自己實際執行的斷言條數，不符、檔案不存在或執行錯誤各記一筆失敗但不中止其他切片。切片斷言不算進 `EXPECTED_ASSERTIONS`（該值只守情境一～十九）。各切片涵蓋：
+  - **切片載入器**（`smoke_harness.lua` 檔尾）：依序 `loadfile` `scripts/test_rev11_{date,table,filter,itempicker,autocomplete}.lua`、`scripts/test_rev12.lua`、`scripts/test_wrap.lua`、`scripts/test_rev13_dock.lua`、`scripts/test_rev14.lua`、`scripts/test_rev14_dropdown.lua`、`scripts/test_rev15.lua`、`scripts/test_rev16.lua`、`scripts/test_rev17.lua`、`scripts/test_rev18.lua`、`scripts/test_rev19.lua`、`scripts/test_rev20.lua`、`scripts/test_rev21.lua`、`scripts/test_rev21_dock.lua`、`scripts/test_rev22.lua`、`scripts/test_rev23.lua`、`scripts/test_rev24.lua`、`scripts/test_rev25.lua`、`scripts/test_rev26.lua`、`scripts/test_rev27.lua`、`scripts/test_rev28.lua`、`scripts/test_rev29.lua`、`scripts/test_rev30.lua`、`scripts/test_rev31.lua`、`scripts/test_rev32.lua`、`scripts/test_rev33.lua`、`scripts/test_rev34.lua` 與 `scripts/test_tooltip.lua`，以 `ctx`（`check`、`nearly`、`UI`、`MOD_LUA`、時鐘與共用鍵盤／手把 stub 等，契約見 loader 上方註解）呼叫；每檔 `return` 自己實際執行的斷言條數，不符、檔案不存在或執行錯誤各記一筆失敗但不中止其他切片。切片斷言不算進 `EXPECTED_ASSERTIONS`（該值只守情境一～十九）。各切片涵蓋：
     - date：`UI.Date` 曆法（含 1970 年前、閏年、非法輸入）、DateField 回呼次數與失焦正規化、月曆開關／選日／外部點擊、導覽年份夾限與 chip 焦點停靠快取、鍵盤（Tab、方向鍵跨月、PgUp／PgDn、Home、Delete、連發節奏）、`close(scope)`、手把借焦點與歸還、零配置。
     - table：`Table.new` 的 create／bind／unbind 與勾子、`rowBackground` 三態與 `lit`、TextCell 截字／token／muted 刪除線／提亮與快取失效、`layoutColumns` 五段讓出順序與預算不超出、TableHeader 點擊回 key／nil、`live=false` 不回呼、排序箭頭。
     - filter：`setKinds`／`syncKinds`（順序、沒變回 false、丟掉已選）、多選「全部」與 extra、`apply`（關鍵字、類型、日期界線、穩定排序、分頁夾限）、每個動作回呼一次並重設頁碼、類型翻頁與精簡切換、`field=nil` 只保存狀態、焦點描述重用與繪製。
@@ -1164,6 +1170,7 @@ rev 21 起框架自己登記一個入口（通知紀錄，玩家可在「選項 
     - rev30：`API_REVISION` 30 與 `navListChoice`（V1 預設 false、缺原生 ISPanel 時維持 false；自檢重載 V1 前先清全域，結束時全域 facade 還原）。正規化（有效選項不到 2 個、`get` 不是函式、`options` 不是 table 當作沒有；略過無效與重複選項、`tostring(id)`；`choice` 優先、無效退回 `switch`）；狀態快取（拋錯或對不到＝沒有選中段、每幀不重讀、`refresh` 讀一次、`choice.enabled` 與整列停用）；寬 400 的框、選中底、底線、段名位置與顏色、hover 與停用不 hover；寬 260 完整、259 精簡、160 的精簡框與截字、44 不畫出列；滑鼠（點非目前段 set 一次且游標停在那段、目前段不呼叫、不同段或不同列不算、左側 4px、段界 269／270／345／346、右內距的歸屬、拒絕時讀回、停用、拋錯、精簡模式四個循環方向與中點 117／118、不改選取）；提示（完整模式控制項上不顯示列全名、精簡模式顯示選項全名）；鍵盤與手把（逐段移動不改值、最後一段鍵盤留著／手把離開、Enter 選段、換列保留格號並夾限、停用列回列停點、精簡模式兩格與 `focusLabel`）；`set` 裡 `setGroups`（鍵盤 Enter 不炸；滑鼠點段時游標用 `setGroups` 定的、上下鍵照常）；完整＋精簡 prerender、`refresh`、`focusRect`／`focusLabel` 50 輪零配置。
     - rev31：`API_REVISION` 31 與 `dialogFit`（V1 預設 false、Controls 缺席時維持 false）。字高 12 預設寬照舊 360、置中；consumer 寬放得下按鈕時照用；字高 38 預設寬 822、兩顆鈕在內距裡且不重疊、內文每行放得下且內寬＝框寬 − 24；consumer 給 360 但按鈕列放不下時放寬到剛好；寬比畫面寬夾到畫面寬；960 寬放不下兩顆時上下疊（取消在上、各滿內寬、高度含兩列）、滿內寬放得下的標題不截字；單顆比畫面寬時滿內寬、截字、全名進提示；上下疊＋游標右下角時框整個在游標上方、游標上方放不下時框不移；內文比畫面高時截行接 "..."、框在畫面內、按鈕在框底不重疊（該段把 `ISPanel.setX／setY` 臨時換成原版「沒有 parent 就夾回畫面」語意，橫排與上下疊各一）；上下疊時 Tab 先到取消；danger 框手把預設在取消、按 A＝取消、手把接手時鍵盤 Enter 也按取消，單鈕 danger 在確認，非 danger 在確認。NavList 鎖頭：`navListLock` 載入後 true（V1 預設 false）；`lock = true` 的開關列與分段列都在開關位置畫 16px 鎖頭、`switch`／`choice` 不生效，沒帶 `lock` 的列照舊是開關；名稱截字寬度同開關列；點鎖頭不呼叫 `set`、照常選取；右鍵不進控制項。違規證明：換回 rev 30 的 `Window.lua` 有 14 條轉紅、換回加鎖頭前（`2ae0077`）的 `NavList.lua` 有 3 條轉紅（2026-12-12）。視窗比畫面大（0.23.0 之後，同檔）：960×540 時可縮放的 1000×700 視窗縮到 960×540、貼左上、`onResize` 一次、下一幀不再呼叫；下限 600 高時只縮到 600；不可縮放的 700 高不改尺寸、y 夾到 0。
   - rev32：動態下限的立即增大、拖曳、舊版面還原、失敗不改、重排重入；被動顯示與關閉、文字優先、空閒 Tab、首點子元件、手把持有與確認框。
+  - rev34：`API_REVISION` 34 與 `dialogDangerCancel`（V1 預設 false、Controls 缺席時維持 false）。danger 模態框開窗停在「取消」、Enter／數字鍵盤 Enter／Space＝取消、Tab 後 Enter／Space＝確認、Esc、滑鼠一下確認、連按兩次 Enter 只取消一次、consumer 自己再停一次無害；用 Enter／Space 開框時按住與放開都不按到「取消」（含還沒放手又按另一顆 Enter、開到有輸入框的框時自動重複的 Enter）；按住 Enter 時移焦點框不確認；點過框之後 Enter 與 Space 都只把焦點框放回「取消」；輸入框的 Enter 不送出、同一次按住被吞、Tab 到「確定」再 Enter 帶出輸入的字、Esc 離開輸入框後不確認；Focus 缺席時 Enter 不確認；非 danger、單鈕、非模態（含輸入框）與手把不變。違規證明：換回 rev 33 的 `Window.lua`／`V1.lua` 有 24 條轉紅；逐條拿掉 Space 攔截、按下時的焦點比對、按下放開同一顆 Enter、開窗當場掛勾，各有 1–2 條轉紅。
 - `scripts/verify_mod.py`：涵蓋靜態掃描、皮膚與圖示驗證、圖表匯入相容性及 Lua 煙霧測試。後者另守住原生置頂選項、通知遞補置頂，以及首次／捲動綁定失敗後可刷新恢復。本機缺 Pillow 時用 `uv run --with pillow scripts/verify_mod.py`，SKIP 不算完成；原生 GPU 視覺仍須實機確認。
 - 下游 consumer 的測試以同層 repo 相對路徑（或 `MUI_LUA`）載入本框架 V1.lua；缺框架時一律 SKIP-not-PASS。
 - 實機：每期完成定義都含遊戲內實測；MP 路徑在 dedicated（`getTexture` 回 null 環境）至少驗一次退回。

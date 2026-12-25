@@ -2150,7 +2150,7 @@ end
   scripts/test_rev15.lua、scripts/test_rev16.lua、scripts/test_rev17.lua、scripts/test_rev18.lua、scripts/test_rev19.lua、
   scripts/test_rev20.lua、scripts/test_rev21.lua、scripts/test_rev21_dock.lua、scripts/test_rev22.lua、scripts/test_rev23.lua、
   scripts/test_rev24.lua、scripts/test_rev25.lua、scripts/test_rev26.lua、scripts/test_rev27.lua、scripts/test_rev28.lua、
-  scripts/test_rev29.lua、scripts/test_rev30.lua、scripts/test_rev31.lua、scripts/test_rev32.lua、scripts/test_rev33.lua、scripts/test_tooltip.lua、
+  scripts/test_rev29.lua、scripts/test_rev30.lua、scripts/test_rev31.lua、scripts/test_rev32.lua、scripts/test_rev33.lua、scripts/test_rev34.lua、scripts/test_tooltip.lua、
   scripts/test_slider_drag.lua 與 scripts/test_focus_edges.lua；檔案不存在記一筆失敗（各切片都已落地）。
   檔案寫法：
       local ctx = ...
@@ -2216,7 +2216,7 @@ local sliceCtx = {
 local sliceAssertions = 0
 for _, slice in ipairs({ "rev11_date", "rev11_table", "rev11_filter", "rev11_itempicker", "rev11_autocomplete", "rev12", "wrap",
     "rev13_dock", "rev14", "rev14_dropdown", "rev15", "rev16", "rev17", "rev18", "rev19", "rev20", "rev21", "rev21_dock",
-    "rev22", "rev23", "rev24", "rev25", "rev26", "rev27", "rev28", "rev29", "rev30", "rev31", "rev32", "rev33", "tooltip",
+    "rev22", "rev23", "rev24", "rev25", "rev26", "rev27", "rev28", "rev29", "rev30", "rev31", "rev32", "rev33", "rev34", "tooltip",
     "slider_drag", "focus_edges" }) do
     local path = "scripts/test_" .. slice .. ".lua"
     local fh = io.open(path, "rb")

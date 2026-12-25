@@ -276,6 +276,8 @@ for its radius falls back to square corners. Borders are always 1 px.
   12 px resize grip in the bottom-right corner.
 - **Dialog**: 360 px wide, 12 px padding, wrapped body text, buttons right-aligned, at least 80 px wide and
   8 px apart. Confirm is a primary button (danger for destructive actions), cancel a normal one.
+  A modal destructive dialog with a cancel button opens with the focus ring on cancel
+  (with a text field: the caret starts in the field).
 - **Button**: 29 px tall, 10 px side padding, optional 16 px icon left of the label. Normal: `well`
   fill and `border`. Primary: `accent` fill, `onAccent` label. Danger: `errorSurface` fill, `errorText` label
   and border. Ghost: no fill and no border. Hover adds the `hover` overlay, pressed the `selected` overlay.

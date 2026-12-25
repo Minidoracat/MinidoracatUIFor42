@@ -12,6 +12,15 @@
 
 格式基於 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 `{PZ版本}-{主版本}.{次版本}.{修訂}` 格式。
 
+## [Unreleased]
+
+### 變更
+
+- **刪除、轉讓這類不能反悔的確認視窗，打開時改停在「取消」**。以前直接按 Enter 就會做下去，手滑多按一次就回不來；現在按 Enter 或空白鍵是取消。要確認就按 Tab 移到確認鈕再按 Enter，或照舊用滑鼠點一下。
+- **要打字的危險確認視窗，按 Enter 不再直接送出**：會先停在「取消」，按 Tab 再按 Enter 才送出。一般的確認視窗照舊按 Enter 就確認。
+
+> 技術要點：API rev 34 新增 `CAPABILITIES.dialogDangerCancel`。`Dialog.show` 帶 `danger = true`、有取消鈕、模態時生效，呼叫方式不變；非 `danger`、單鈕、非模態的框與手把操作不變。
+
 ## [42.23.0-0.25.0] - 2026-12-17
 
 ### 新增

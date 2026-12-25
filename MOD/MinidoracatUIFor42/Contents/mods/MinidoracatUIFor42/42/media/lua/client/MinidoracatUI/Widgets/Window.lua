@@ -31,6 +31,10 @@
 -- rev 31：Dialog 框寬放得下按鈕列——沒給 width 時預設寬跟字高放大，consumer 的 width 只當下限，
 -- 最多畫面寬；畫面寬也放不下就上下疊（取消在上）。框比畫面高時內文截到放得下的行數、最後一行接
 -- "..."，按鈕留在畫面內。danger 框的手把預設焦點在「取消」（CAPABILITIES.dialogFit）。
+--
+-- rev 34：有取消鈕的 danger 模態框，鍵盤滑鼠玩家開窗時焦點框也亮在「取消」（有輸入框時文字焦點仍在
+-- 輸入框），Enter／Space 只有焦點框亮在「確認」時才確認（CAPABILITIES.dialogDangerCancel）。
+-- 非模態、單鈕、非 danger 的框不變。
 
 if not (MinidoracatUI and MinidoracatUI.v1) then
     pcall(require, "MinidoracatUI/V1")
@@ -510,6 +514,7 @@ local ANCHOR_GAP = 10 -- anchor = "mouse" 改放到游標上方時，框的下�
 local KEY_ESCAPE = Keyboard and Keyboard.KEY_ESCAPE or 1
 local KEY_ENTER = Keyboard and Keyboard.KEY_RETURN or 28
 local KEY_NUMPAD_ENTER = Keyboard and Keyboard.KEY_NUMPADENTER or 156
+local KEY_SPACE = Keyboard and Keyboard.KEY_SPACE or 57
 
 local Dialog = {}
 local current = nil
@@ -592,6 +597,16 @@ local function litControl(dialog)
     return nil
 end
 
+-- rev 34：只把焦點框移到「取消」，不按它。文字焦點要自己放：Focus 只代放它認領過的輸入框
+local function lightCancel(dialog)
+    if dialog._input then
+        dialog._input._entry:unfocus()
+    end
+    if Focus then
+        Focus.focusControl(dialog._cancel, true)
+    end
+end
+
 local DialogWindow = Window:derive("MinidoracatUIDialog")
 
 -- 按下與放開配對才算：避免「consumer 在 Enter 按下時開窗、放開瞬間就被確認」。
@@ -603,9 +618,16 @@ function DialogWindow:onKeyPress(key)
     if key == KEY_ESCAPE then
         self._escDown = true
     elseif key == KEY_ENTER or key == KEY_NUMPAD_ENTER then
-        self._enterDown = self._modal or litControl(self) ~= nil
+        self._enterOn, self._enterKey = litControl(self), key
+        self._enterDown = self._modal or self._enterOn ~= nil
     elseif Focus then
-        Focus.onKeyPress(self, key)
+        if self._safeEnter and key == KEY_SPACE and litControl(self) == nil then
+            -- 滑鼠點過框只收掉焦點框，Focus 還記著原來那顆：不讓 Space 按到看不見的「確認」
+            lightCancel(self)
+            Focus.eat(key)
+        else
+            Focus.onKeyPress(self, key)
+        end
     end
 end
 
@@ -614,9 +636,14 @@ function DialogWindow:onKeyRelease(key)
         finish(self, false)
     elseif (key == KEY_ENTER or key == KEY_NUMPAD_ENTER) and self._enterDown then
         -- 焦點框在某顆按鈕上（例如 Tab 到「取消」）時 Enter 按那一顆；沒有焦點框時模態框＝確認，
-        -- 非模態框不做事（按下時亮著、放開前框不見了）
-        local c = litControl(self)
-        if c ~= nil and c ~= self._confirm and c.forceClick then
+        -- 非模態框不做事（按下時亮著、放開前框不見了）。_safeEnter 的框要按下與放開是同一顆 Enter、
+        -- 焦點框都亮在同一顆按鈕上才按它；不然（點過框的空白處、輸入框按過 Esc、按住時移了焦點框、
+        -- 放開的是開窗那顆 Enter）這次只把焦點框放回「取消」
+        local c, on = litControl(self), self._enterOn
+        self._enterOn = nil
+        if self._safeEnter and (c == nil or c ~= on or key ~= self._enterKey or not c.forceClick) then
+            lightCancel(self)
+        elseif c ~= nil and c ~= self._confirm and c.forceClick then
             c:forceClick()
         elseif self._modal or c ~= nil then
             finish(self, true)
@@ -732,6 +759,7 @@ function Dialog.show(opts)
     })
     dialog._onResult = opts.onResult
     dialog._modal = opts.modal ~= false
+    dialog._safeEnter = dialog._modal and opts.danger and cancel ~= nil
     dialog:setWantKeyEvents(true)
 
     local body = ISPanel.new(Body, DIALOG_PAD, titleH + DIALOG_PAD, innerW, #lines * fontH)
@@ -752,7 +780,13 @@ function Dialog.show(opts)
         }
         -- 焦點在輸入框時 key 事件不進 UIManager（GameKeyboard.java:32-43），Enter 改由原生
         -- onCommandEntered 送出（UITextBox2.java:841-845）
-        input._entry.onCommandEntered = function() finish(dialog, true) end
+        input._entry.onCommandEntered = function()
+            if dialog._safeEnter then
+                lightCancel(dialog)
+            else
+                finish(dialog, true)
+            end
+        end
         dialog:addChild(input)
         dialog._input = input
         y = y + inputH + DIALOG_PAD
@@ -803,11 +837,19 @@ function Dialog.show(opts)
     dialog:setAlwaysOnTop(true)
     current = dialog
     if dialog._input then
-        dialog._input:focus()
+        -- _safeEnter 經 Focus 聚焦：當場掛上輸入框的勾子（平常等第一次 render），開窗後立刻按的 Enter 也由
+        -- settle 吞掉同一次按住，用 Enter 開窗還沒放手的那次則不理會。手把照舊（焦點框要留在按鈕上）
+        if dialog._safeEnter and Focus and not Focus.holdsJoypad(dialog) then
+            Focus.focusControl(dialog._input._entry, false)
+        end
+        if not dialog._input:isFocused() then
+            dialog._input:focus()
+        end
     end
     -- 手把玩家（addToUIManager 已接手焦點）：焦點預設在「確認」，A＝確認、B＝取消；
-    -- danger 框預設在「取消」（rev 31），連按兩下 A 不會直接做掉不可回復的事
-    if Focus and Focus.holdsJoypad(dialog) then
+    -- danger 框預設在「取消」（rev 31），連按兩下 A 不會直接做掉不可回復的事。
+    -- rev 34：鍵盤滑鼠玩家的 danger 模態框也是；有輸入框時文字焦點留在輸入框
+    if Focus and (Focus.holdsJoypad(dialog) or (dialog._safeEnter and not dialog._input)) then
         Focus.focusControl(opts.danger and cancel or confirm, true)
     end
     return dialog
@@ -817,5 +859,6 @@ UI.Dialog = Dialog
 UI.CAPABILITIES.dialog = true
 UI.CAPABILITIES.dialogModeless = true -- rev 26：Dialog.show 的 opts.modal／anchor
 UI.CAPABILITIES.dialogFit = true -- rev 31：框寬放得下按鈕（畫面寬放不下就上下疊）、danger 框手把預設焦點在取消
+UI.CAPABILITIES.dialogDangerCancel = true -- rev 34：danger 模態框鍵盤滑鼠也預設停在取消，Enter 不直接確認
 
 return Window
