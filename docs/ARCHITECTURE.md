@@ -837,6 +837,7 @@ local ac = UI.Autocomplete.new{ x?, y?, width?, theme?, font?, placeholder?, max
 | NoticeBoard | `noticeboard` | 20 |
 | Economy | `economy` | 30 |
 | VehicleManager | `vehiclemanager` | 40 |
+| 保留：還沒首發的家族 MOD（首發時補名稱與 id） | — | 45 |
 | Pack & Throw（原 VehicleCapsule） | `packthrow` | 50 |
 | Safehouse | `safehouse` | 60 |
 | Quests & Achievements | `quest` | 70 |
