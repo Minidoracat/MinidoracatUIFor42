@@ -249,6 +249,16 @@ if Events and Events.EveryOneMinute and Events.EveryOneMinute.Add then
     Events.EveryOneMinute.Add(tick)
 end
 
+-- 框架自己的選項頁（Dock、ToastHistory、WhatsNew 三個檔在載入時各加各的）：全部檔案載完才接，早於 MainOptions 的 load
+local function protectOwnPage()
+    local M = PZAPI and PZAPI.ModOptions
+    if M and M.getOptions then Backup.protect(M:getOptions("MinidoracatUIFor42")) end
+end
+
+if Events and Events.OnGameBoot and Events.OnGameBoot.Add then
+    Events.OnGameBoot.Add(protectOwnPage)
+end
+
 local UI = MinidoracatUI and MinidoracatUI.v1
 if UI and UI.API_MAJOR == 1 and UI.CAPABILITIES then
     UI.ModOptionsBackup = Backup

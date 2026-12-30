@@ -80,8 +80,12 @@ From API revision 27 (`UI.CAPABILITIES.dockPrefs`), players select the entries t
 right-click the toolbar handle, then select "Toolbar settings...". The UI Library saves this selection.
 You do not need an option of your own to hide your entry.
 
-`UI.Dock.isDocked(id)` stays `true` for an entry that the player hides there. If you show a button of
-your own when `isDocked` is `false`, that button does not come back.
+Players can also hide the whole toolbar, in the same window, in the handle's right-click menu or in the
+options of the UI Library. The toolbar key then opens it for a moment. You do not need to do anything for this.
+
+`UI.Dock.isDocked(id)` stays `true` for an entry that the player hides there. Hiding the whole toolbar does not
+change `isDocked` either. If you show a button of your own when `isDocked` is `false`, that button does not
+come back.
 
 ## Dependency and load order
 

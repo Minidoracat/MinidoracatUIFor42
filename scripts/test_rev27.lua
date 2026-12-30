@@ -31,6 +31,7 @@ local core = {
     getOptionMoodleSize = function() return 1 end,
     getOptionFontSizeReal = function() return 1 end,
     getKey = function(_, name) if name == "MinidoracatUI_Dock" then return 52 end return 0 end,
+    isKey = function(_, name, key) return name == "MinidoracatUI_Dock" and key == 52 end,
 }
 getCore = function() return core end
 K.KEY_PERIOD = 52
@@ -98,6 +99,13 @@ local ini, loads, saves = {}, 0, 0
 PZAPI = { ModOptions = { Dict = {} } }
 function PZAPI.ModOptions:create(id, name)
     local page = { modOptionsID = id, name = name, dict = {}, apply = function() end }
+    function page:addTickBox(oid, label, value, tooltip)
+        local o = { type = "tickbox", id = oid, name = label, tooltip = tooltip, value = value }
+        function o:getValue() return self.value end
+        function o:setValue(v) self.value = v end
+        self.dict[oid] = o
+        return o
+    end
     function page:addComboBox(oid, label, tooltip)
         local o = { type = "combobox", id = oid, name = label, tooltip = tooltip, values = {}, selected = 1 }
         function o:addItem(item, isSelected)
@@ -117,12 +125,13 @@ function PZAPI.ModOptions:load()
     loads = loads + 1
     local page = self.Dict.MinidoracatUIFor42
     for key, value in pairs(ini) do
-        if page and page.dict[key] then page.dict[key].selected = value end
+        local o = page and page.dict[key]
+        if o then o[o.type == "tickbox" and "value" or "selected"] = value end
     end
 end
 function PZAPI.ModOptions:save()
     saves = saves + 1
-    for key, o in pairs(self.Dict.MinidoracatUIFor42.dict) do ini[key] = o.selected end
+    for key, o in pairs(self.Dict.MinidoracatUIFor42.dict) do ini[key] = o:getValue() end
 end
 
 -- ISContextMenu：原版的子選單寫法（getNew＋addSubMenu，ISChat.lua:274-287）
@@ -230,7 +239,7 @@ local function button(p, id)
     end
 end
 local function at(el) return el:getAbsoluteX() .. "," .. el:getAbsoluteY() end
-local function tick() if handlers.OnTick then handlers.OnTick() end end
+local function tick() if handlers.OnTickEvenPaused then handlers.OnTickEvenPaused() end end
 local function register(from, to)
     for i = from, to do UI.Dock.register(spec("e" .. i, i)) end
     tick()
@@ -255,7 +264,7 @@ check(UI.API_REVISION >= 27 and UI.CAPABILITIES.dockPrefs == true and type(S) ==
     "API_REVISION 進到 27；Dock 載入後 dockPrefs 翻 true，設定視窗模組載得到")
 check(opacity ~= nil and opacity.name == "IGUI_MinidoracatUI_Dock_OpacityOption"
     and opacity.tooltip == "IGUI_MinidoracatUI_Dock_Opacity_tooltip" and #opacity.values == 4
-    and opacity.values[1] == "[IGUI_MinidoracatUI_Dock_Opacity100]" and opacity.values[4] == "[IGUI_MinidoracatUI_Dock_Opacity25]"
+    and opacity.values[1].text == "[IGUI_MinidoracatUI_Dock_Opacity100]" and opacity.values[4].text == "[IGUI_MinidoracatUI_Dock_Opacity25]"
     and opacity.selected == 1 and loads == 0,
     "選項 → MODS：框架頁多一個「閒置時不透明度」下拉（100／75／50／25%，預設 100%）；載入時不讀 ini")
 
@@ -326,10 +335,10 @@ h:onRightMouseDown(1, 1)
 h:onRightMouseUp(1, 1)
 local m = menus[#menus]
 local sub = m.options[4].sub
-check(#m.options == 6 and m.options[4].name == "[IGUI_MinidoracatUI_Dock_Opacity]" and sub ~= nil
+check(#m.options == 7 and m.options[4].name == "[IGUI_MinidoracatUI_Dock_Opacity]" and sub ~= nil
     and m.options[5].name == "[IGUI_MinidoracatUI_Dock_SettingsMenu]"
     and m.options[6].name == "[IGUI_MinidoracatUI_Dock_ResetPosition]" and m.options[1].checkMark == true,
-    "把手按右鍵：排版三項之後多「閒置時不透明度」（子選單）與「工具列設定...」，恢復預設位置照舊在最後")
+    "把手按右鍵：排版三項之後是「閒置時不透明度」（子選單）、「工具列設定...」、恢復預設位置")
 check(#sub.options == 4 and sub.options[1].name == "[IGUI_MinidoracatUI_Dock_Opacity100]"
     and sub.options[3].checkMark == true and not sub.options[1].checkMark,
     "子選單四個值，目前的 50% 打勾")
@@ -362,7 +371,7 @@ check(win.btnAll._enabled == false or win.btnAll.enable == false,
 local hAt = at(h)
 win._boxes[2]:forceClick()
 tick()
-win.body:prerender()
+win:prerender(); win.body:prerender()
 check(not b2:getIsVisible() and p.height == 48 + 2 * 44 and at(h) == hAt and b3.y == 92
     and disk[PREFS] ~= nil and string.find(disk[PREFS], "hidden=e2\r\n", 1, true) ~= nil and D.isDocked("e2") == true,
     "勾掉一個入口：下一次輪詢就從工具列消失、其他入口補位、把手不動；Dock.ini 多一行；isDocked 照舊是 true")
@@ -403,7 +412,7 @@ check(onHandle and string.sub(focusTip, 1, 34) == "[IGUI_MinidoracatUI_Dock_Sett
     "沒有看得到的入口：快捷鍵把焦點放在把手、提示寫「工具列設定」；Enter 開設定視窗，焦點框到第一個控制項")
 win.btnAll:forceClick()
 tick()
-win.body:prerender()
+win:prerender(); win.body:prerender()
 check(b1:getIsVisible() and b2:getIsVisible() and b3:getIsVisible() and p.height == 48 + 3 * 44
     and string.find(disk[PREFS], "hidden=", 1, true) == nil and win._boxes[1].checked == true,
     "「全部顯示」：三個入口都回來，Dock.ini 沒有 hidden 行，視窗的勾選跟著更新")
@@ -465,7 +474,7 @@ check(opacity.selected == 1 and near(frame(p), 0.8), "視窗的不透明度下�
 h:onRightMouseDown(1, 1)
 h:onRightMouseUp(1, 1)
 pick(menus[#menus], 1)
-win.body:prerender()
+win:prerender(); win.body:prerender()
 check(win.ddLayout:getSelected() == 1, "視窗開著時從選單換排版：視窗的下拉跟著變")
 ctx.setMouse(1842, 144)
 h:onMouseDown(1, 1)
@@ -608,6 +617,7 @@ tick()
 local noop = function() end
 local body, icons = win.body, win.icons
 for _, el in ipairs({ p, body, icons }) do el.drawRect, el.drawRectBorder, el.drawText, el.drawTextCentre = noop, noop, noop, noop end
+local recordDraw = ISPanel.drawTextureScaled
 ISPanel.drawTextureScaled = noop
 ctx.advance(1000)
 p:prerender()
@@ -621,6 +631,389 @@ local grew = ctx.allocGrowth(function()
 end)
 for _, el in ipairs({ p, body, icons }) do el.drawRect, el.drawRectBorder, el.drawText, el.drawTextCentre = nil, nil, nil, nil end
 check(grew == 0, "半透明、有入口被藏起、設定視窗開著：面板與視窗內容 50 幀不配置記憶體")
+
+ISPanel.drawTextureScaled = recordDraw
+
+-- ---------- 整條工具列的開關與把手圖案（issue #1，方案 A） ----------
+disk[PREFS] = nil
+opacity.selected = 1
+D._resetForTests()
+local warn, opened = false, 0
+local s1, s2 = spec("e1", 1), spec("e2", 2)
+s1.getState = function() return warn and "warn" or nil end
+s2.onClick = function() opened = opened + 1 end
+D.register(s1)
+D.register(s2)
+local waiter -- 等放開鍵的空元件（bar.release）：和面板一起進 UI 清單
+local keepAdd = ISPanel.addToUIManager
+function ISPanel:addToUIManager()
+    if self.keys then waiter = self end
+    return keepAdd(self)
+end
+handlers.OnGameStart()
+ISPanel.addToUIManager = keepAdd
+p = panel()
+h = handleOf(p)
+b1, b2 = button(p, "e1"), button(p, "e2")
+local shownOpt, handleOpt = page.dict.dockShown, page.dict.dockHandle
+check(shownOpt.type == "tickbox" and shownOpt.value == true and #handleOpt.values == 4 and handleOpt.selected == 1
+    and p:getIsVisible(), "選項頁多一個「顯示家族工具列」（預設開）與「把手圖案」（預設跟伺服器），預設畫面照舊")
+check(handleOpt.values[4].tooltip == "[IGUI_MinidoracatUI_Dock_HandleOption_tooltip]"
+    and page.dict.dockLayout.values[2].tooltip == "[IGUI_MinidoracatUI_Dock_Layout_tooltip]"
+    and opacity.values[1].tooltip == "[IGUI_MinidoracatUI_Dock_Opacity_tooltip]",
+    "選項頁的下拉：說明掛在每個選項上（原版只替勾選框顯示整項的說明）")
+
+getKeyName = function() return "." end
+local keepToast, notes = UI.Toast.show, {}
+UI.Toast.show = function(o) notes[#notes + 1] = o end
+local function openMenu()
+    h:onRightMouseDown(1, 1)
+    h:onRightMouseUp(1, 1)
+    return menus[#menus]
+end
+-- 引擎畫一幀：母面板、子元件、母面板的 render 都會叫到，即使母面板在 prerender 裡把自己藏起來（UIElement.java:1591-1636）
+local function drawn()
+    clearDraws(p)
+    for _, c in ipairs(p.children) do clearDraws(c) end
+    p:prerender()
+    for _, c in ipairs(p.children) do
+        if c:getIsVisible() then c:prerender() end
+    end
+    p:render()
+    local count = #p.rects + #p.borders + #p.texts + #p.draws
+    for _, c in ipairs(p.children) do count = count + #c.rects + #c.borders + #c.texts + #c.draws end
+    return count
+end
+-- 引擎只把 press／release 給看得見的元件，第一個吃掉的就停（UIManager.java:1442-1473）。true＝有人吃掉
+local function down(key)
+    ctx.held[key] = true
+    p:onKeyPress(key)
+    return p:isKeyConsumed(key)
+end
+local function up(key)
+    ctx.held[key] = nil
+    for _, el in ipairs({ waiter, p }) do
+        if el:getIsVisible() then
+            el:onKeyRelease(key)
+            if el:isKeyConsumed(key) then return true end
+        end
+    end
+    return false
+end
+local function frame() -- 鍵盤、畫面、tick 的順序：GameWindow.java:305-362
+    local seen = p:getIsVisible() and drawn() or 0
+    handlers.OnTickEvenPaused()
+    return seen
+end
+-- 按住兩幀再放開。回傳：有沒有漏給遊戲、按住的那幾幀畫了多少東西（面板還看得見就算畫了、也還點得到）
+local function tap(key)
+    local eaten = down(key)
+    local seen = p:getIsVisible() and 1 or 0
+    tick()
+    seen = seen + frame()
+    tick()
+    seen = seen + frame()
+    local consumed = up(key)
+    tick()
+    frame()
+    return not (eaten and consumed), seen
+end
+
+m = openMenu()
+check(m.options[#m.options].name == "[IGUI_MinidoracatUI_Dock_HideBar]", "把手右鍵選單的最後一項：藏起工具列")
+local before, saveCount = drawn(), saves
+pick(m, #m.options)
+tick()
+check(before > 0 and not p:getIsVisible() and ini.dockShown == false and saves == saveCount + 1 and D.isDocked("e1"),
+    "選了就整條不見、立刻存檔；入口仍算已停靠")
+check(#notes == 1 and notes[1].title == "[IGUI_MinidoracatUI_Dock_HiddenTitle]"
+    and notes[1].message == "[IGUI_MinidoracatUI_Dock_HiddenKey]" and notes[1].holdMs == 9000,
+    "從右鍵選單藏起來：跳一則 9 秒通知，說怎麼找回來")
+warn = true
+ctx.advance(1000)
+tick()
+D.refresh()
+tick()
+check(not p:getIsVisible(), "有警示也不會自己跳出來")
+warn = false
+p:setVisible(true) -- 原版把整個介面放回來時，清單上可能還有它
+check(drawn() == 0 and not p:getIsVisible(), "被原版放回來的那一幀什麼都不畫，接著又藏好")
+
+handlers.OnKeyPressed(52)
+local peeked = p:getIsVisible() and F.focused() == b1 and drawn() > 0
+local leaked, seen = tap(K.KEY_ESCAPE)
+check(peeked and not leaked and seen == 0 and not p:getIsVisible() and F.root == nil and not waiter:getIsVisible()
+    and waiter.width == 0 and waiter.height == 0,
+    "快捷鍵暫時叫出來；按下 Esc 工具列立刻藏起（點不到），放開 Esc 仍有人吃掉（不會開暫停選單），之後那個空元件也收掉")
+handlers.OnKeyPressed(52)
+F.focusControl(b2, true)
+leaked, seen = tap(K.KEY_RETURN)
+check(opened == 1 and not leaked and seen == 0 and not p:getIsVisible(), "叫出來後 Enter 開入口：只開一次、工具列收回，Enter 不漏給遊戲")
+handlers.OnKeyPressed(52)
+handlers.OnKeyPressed(52)
+tick()
+check(not p:getIsVisible() and F.root == nil, "再按一次快捷鍵：收回")
+handlers.OnKeyPressed(52)
+b2:onMouseDown(1, 1)
+b2:onMouseUp(1, 1)
+check(opened == 2 and not p:getIsVisible(), "叫出來後用滑鼠點入口：開了就收回")
+handlers.OnKeyPressed(52)
+down(K.KEY_ESCAPE)
+ctx.held[K.KEY_ESCAPE] = nil -- 放開被別的輸入框接走，沒送到我們這裡
+frame()
+check(not waiter:getIsVisible(), "放開沒送到：看到鍵已放開就收掉，不會一直等")
+handlers.OnKeyPressed(52)
+b2:onMouseDown(1, 1)
+down(K.KEY_ESCAPE)
+check(p._down == nil and b2.captured == false and not p:getIsVisible(), "按著入口時按 Esc：放開滑鼠的擷取，入口不會被啟動")
+up(K.KEY_ESCAPE)
+frame()
+
+handlers.OnKeyPressed(52)
+down(K.KEY_ESCAPE)
+handlers.OnKeyPressed(52) -- Esc 還按著又按快捷鍵
+tick()
+local again = p:getIsVisible() and F.focused() == b1 and drawn() > 0
+handlers.OnKeyPressed(52)
+tick()
+frame()
+check(again and not p:getIsVisible() and up(K.KEY_ESCAPE), "Esc 還沒放開又叫出來再收回：放開 Esc 仍有人吃掉，不會開暫停選單")
+frame()
+check(not waiter:getIsVisible(), "放開之後空元件收掉")
+handlers.OnKeyPressed(52)
+down(K.KEY_ESCAPE)
+waiter:setVisible(false) -- 原版這時把全部介面關掉
+frame()
+check(waiter:getIsVisible() and up(K.KEY_ESCAPE), "Esc 還按著時關掉全部介面：放開 Esc 照樣有人吃掉")
+frame()
+handlers.OnKeyPressed(52)
+h:onRightMouseDown(1, 1)
+down(K.KEY_ESCAPE)
+up(K.KEY_ESCAPE)
+handlers.OnKeyPressed(52)
+local menuCount = #menus
+h:onRightMouseUp(1, 1)
+check(#menus == menuCount and p:getIsVisible(), "按著右鍵時收回、再叫出來才放開：不會打開上一次的選單")
+handlers.OnKeyPressed(52)
+frame()
+
+local keepHandler = ISUIHandler
+p.javaObject = p.javaObject or {}
+local keepString = p.javaObject.toString
+p.javaObject.toString = function() return "MinidoracatUIDock" end
+ISUIHandler = { allUIVisible = true, visibleUI = { "ISEquippedItem" } } -- 暫停選單開著：原版清單上有別的元件
+handlers.OnKeyPressed(52)
+local whileMenu = p:getIsVisible()
+ISUIHandler.visibleUI = {}
+ctx.advance(1000)
+tick()
+check(not whileMenu and not p:getIsVisible(), "暫停選單或全部介面關著時快捷鍵叫不出來，之後也不會補跳")
+handlers.OnKeyPressed(52)
+ISUIHandler.allUIVisible, ISUIHandler.visibleUI = false, { "MinidoracatUIDock" }
+p:setVisible(false)
+ctx.advance(1000)
+tick()
+local ended = F.root ~= p
+ISUIHandler.allUIVisible, ISUIHandler.visibleUI = true, {}
+p:setVisible(true)
+check(ended and drawn() == 0 and not p:getIsVisible(), "叫出來時關掉全部介面再打開：不閃、不卡在畫面上")
+handlers.OnKeyPressed(52)
+ISUIHandler.allUIVisible, ISUIHandler.visibleUI = false, { "MinidoracatUIDock" }
+p:setVisible(false)
+handlers.OnTickEvenPaused() -- 只過一個 tick，時間沒往前（兩次輪詢之間）
+ISUIHandler.allUIVisible, ISUIHandler.visibleUI = true, {}
+p:setVisible(true)
+check(drawn() == 0 and not p:getIsVisible() and F.root ~= p, "一眨眼關掉又打開全部介面：不等輪詢，叫出來的工具列照樣收掉")
+
+JoypadState = { players = { {} } }
+ctx.joy[1] = { focus = nil }
+local world = { options = {} }
+function world:addOption(name, target, fn) self.options[#self.options + 1] = { name = name, target = target, fn = fn } end
+handlers.OnFillWorldObjectContextMenu(0, world, {}, false)
+world.options[1].fn(0)
+local joyOpen = p:getIsVisible() and F.holdsJoypad(p)
+p:onJoypadDown(Joypad.BButton, ctx.joy[1])
+tick()
+check(joyOpen and not p:getIsVisible() and ctx.joy[1].focus == nil, "手把：世界選單照樣叫得出來，B 收回並交還手把焦點")
+local inventory = {}
+ctx.joy[1].focus = inventory
+world.options[1].fn(0)
+JoypadState.saveFocus = { p } -- 開暫停選單：原版記下目前的焦點、交給選單，並藏起全部介面
+ctx.joy[1].focus = "MainScreen"
+ISUIHandler.visibleUI = { "MinidoracatUIDock" }
+p:setVisible(false)
+tick()
+check(JoypadState.saveFocus[1] == inventory and ctx.joy[1].focus == "MainScreen",
+    "手把叫出來後開暫停選單：回遊戲時焦點還給原本的介面，不是已經收回的工具列")
+ISUIHandler.visibleUI, JoypadState.saveFocus = {}, nil
+ctx.joy[1].focus = nil
+ISUIHandler.visibleUI = { "x" }
+world.options = {}
+handlers.OnFillWorldObjectContextMenu(0, world, {}, false)
+check(#world.options == 0, "手把：全部介面關著時世界選單不放這個入口")
+ISUIHandler.visibleUI = {}
+ctx.joy[1], JoypadState = nil, nil
+
+-- 設定視窗：從叫出來的工具列打開，工具列收回、視窗留著、焦點在開關上
+handlers.OnKeyPressed(52)
+F.focusControl(h, true)
+ctx.press(p, K.KEY_RETURN)
+tick()
+drawn()
+win = S._windowForTests()
+win:prerender(); win.body:prerender()
+check(win:getIsVisible() and not p:getIsVisible() and F.focused() == win.cbBar and win.cbBar.checked == false
+    and #win._backLines > 0 and win.ddHandle.y > win._backY + (#win._backLines - 1) * win._fontH,
+    "把手 Enter 開設定視窗：工具列收回、視窗留著，焦點在開關上，開關下有一行怎麼找回來")
+local plainText, plainKey = getText, core.getKey
+getText = function(k, a) return a and k == "IGUI_MinidoracatUI_Dock_HiddenKey" and "key=" .. a or plainText(k, a) end
+getKeyName = function(code) return "K" .. code end
+core.getKey = function() return 0 end
+core.getAltKey = function() return 53 end
+page:apply()
+win:prerender(); win.body:prerender()
+local altOnly = win._backLines[1]
+core.getKey = function() return 47 end
+page:apply()
+win:prerender(); win.body:prerender()
+check(altOnly == "key=K53" and win._backLines[1] == "key=K47",
+    "只綁了副鍵也寫得出按鍵；在選項頁換了快捷鍵，開著的設定視窗跟著換")
+getText, core.getKey, core.getAltKey, getKeyName = plainText, plainKey, nil, function() return "." end
+page:apply()
+win:prerender(); win.body:prerender()
+local offH = win.height
+local quiet = { win, win.body, win.icons }
+for _, el in ipairs(quiet) do el.drawRect, el.drawRectBorder, el.drawText, el.drawTextCentre, el.drawTextureScaled = noop, noop, noop, noop, noop end
+local grown = ctx.allocGrowth(function()
+    ctx.advance(300) -- 每輪都輪詢
+    handlers.OnTickEvenPaused()
+    win:prerender(); win.body:prerender()
+    win.icons:prerender()
+end)
+for _, el in ipairs(quiet) do el.drawRect, el.drawRectBorder, el.drawText, el.drawTextCentre, el.drawTextureScaled = nil, nil, nil, nil, nil end
+check(grown == 0, "工具列藏著、設定視窗開著：輪詢與視窗內容 50 幀不配置記憶體")
+win.cbBar:forceClick()
+tick()
+win:prerender(); win.body:prerender()
+check(p:getIsVisible() and ini.dockShown == true and #win._backLines == 0 and win.height < offH and #notes == 1,
+    "在視窗打開開關：工具列回來、存檔，提示行收掉；視窗裡的操作不跳通知")
+win.ddHandle:setSelected(3)
+check(handleOpt.selected == 3 and ini.dockHandle == 3, "視窗的把手圖案下拉：選了就存")
+
+local function handlePicture()
+    clearDraws(h)
+    h.uniform = nil
+    h.drawTextureScaledUniform = function(self, tex) self.uniform = tex.path end
+    h:prerender()
+    return h.uniform or (h.draws[1] and h.draws[1].path)
+end
+local keepSandbox = SandboxVars
+SandboxVars = { MinidoracatUI = { DockHandle = 2 } }
+local pictures = {}
+for i, v in ipairs({ 1, 2, 3, 9 }) do
+    handleOpt.selected = v
+    pictures[i] = handlePicture()
+end
+SandboxVars.MinidoracatUI.DockHandle = 1
+handleOpt.selected = 4
+local arrow = handlePicture()
+check(pictures[1] == "Item_PlushSpiffo" and string.find(pictures[2] or "nil", "mui_mascot_awake", 1, true) and pictures[3] == "Item_PlushSpiffo"
+    and pictures[4] == "Item_PlushSpiffo" and arrow ~= pictures[2] and arrow ~= "Item_PlushSpiffo",
+    "把手圖案：1 與不認得的值跟伺服器；貓娘／Spiffo／箭頭照玩家選的，蓋過伺服器")
+SandboxVars = keepSandbox
+handleOpt.selected = 1
+
+-- 選項頁：關掉不跳通知、拖到一半也放手；在暫停選單裡打開，等介面放回來才出現
+win:close()
+h:onMouseDown(1, 1)
+shownOpt.value = false
+page:apply()
+tick()
+check(not p:getIsVisible() and p._down == nil and h.captured == false and #notes == 1, "選項頁關掉：藏起、不跳通知；拖曳中也會放開滑鼠")
+ISUIHandler.visibleUI = { "ISEquippedItem" }
+shownOpt.value = true
+page:apply()
+ctx.advance(1000)
+tick()
+local overMenu = p:getIsVisible()
+ISUIHandler.visibleUI = {}
+ctx.advance(1000)
+tick()
+check(not overMenu and p:getIsVisible(), "暫停選單裡打開開關：不蓋在選單上，回到遊戲才出現")
+ISUIHandler, p.javaObject.toString = keepHandler, keepString
+
+-- 快捷鍵改成組合鍵（Core.isKey 連同 Shift／Ctrl／Alt 一起比）
+local keepIsKey, shift = core.isKey, false
+core.isKey = function(_, name, key) return name == "MinidoracatUI_Dock" and key == 52 and shift end
+handlers.OnKeyPressed(52)
+local alone = F.root == p
+shift = true
+handlers.OnKeyPressed(52)
+check(not alone and F.root == p, "快捷鍵綁成 Shift＋.：單按 . 沒有反應，一起按才開")
+ctx.press(p, K.KEY_ESCAPE)
+core.isKey = keepIsKey
+
+-- 設定視窗不比畫面高：清單讓出位置，畫面變高再放回來
+for i = 3, 14 do D.register(spec("e" .. i, i)) end
+tick()
+pick(openMenu(), 5)
+win = S._windowForTests()
+win:prerender(); win.body:prerender()
+local tall, rows = win.height, win.scroll.height / win._rowH
+screenH = tall - 60
+win:prerender(); win.body:prerender()
+check(rows == 10 and win.height <= screenH and win.scroll.height >= win._rowH and win.scroll.height % win._rowH == 0,
+    "14 個入口：平常列 10 列；畫面比視窗矮就少列幾列，整個視窗放得進畫面")
+screenH = 1080
+win:prerender(); win.body:prerender()
+check(win.height == tall, "畫面變高：回到 10 列")
+local scrolledTo
+win.scroll.scrollTo = function(_, el) scrolledTo = el end
+F.focusControl(win._boxes[10], true)
+win:prerender(); win.body:prerender()
+local idle = scrolledTo
+screenH = tall - 60
+win:prerender(); win.body:prerender()
+check(idle == nil and scrolledTo == win._boxes[10], "焦點在最後一列時清單變短：捲到那一列，Enter 不會改到看不見的開關")
+screenH = 1080
+win:close()
+
+-- 大字級：開關的字與下拉都放得進視窗；1280x720 放不下就加寬、再不行收掉最下面的說明
+D._resetForTests()
+D.register(spec("e1", 1))
+D.register(spec("e2", 2))
+local keepTM = getTextManager
+getTextManager = function()
+    local tm = keepTM()
+    tm.MeasureStringX = function(_, _, text) return string.len(text) * 14 end
+    tm.getFontHeight = function() return 38 end
+    return tm
+end
+handlers.OnGameStart()
+p, h = panel(), handleOf(panel())
+screenW, screenH = 1280, 720
+pick(openMenu(), 5)
+win = S._windowForTests()
+shownOpt.value = false
+page:apply()
+tick()
+win:prerender(); win.body:prerender()
+local inside = win.cbBar.label == win._barLabel and win.cbBar.tooltip == nil
+for _, row in ipairs(win._rows) do inside = inside and row.dd.x >= 0 and row.dd.x + row.dd.width <= win.width end
+check(inside and win.width <= screenW and win.height <= screenH, "字很大、畫面 1280x720、工具列關著：開關的字不截、下拉不超出視窗、視窗不超出畫面")
+local wide, hints = win.width, #win._hintLines
+screenH = win.height - 60 -- 少一列（44）還不夠
+win:prerender(); win.body:prerender()
+check(win.width > wide and win.height <= screenH and #win._hintLines == hints, "再矮一點：視窗加寬，標籤和下拉排回同一行")
+screenH = win.height - win.scroll.height + win._rowH - 20 -- 只留一列、寬度也到頂了還差 20
+win:prerender(); win.body:prerender()
+check(#win._hintLines == 0 and win.height <= screenH, "還是放不下：收掉最下面的說明")
+shownOpt.value = true
+page:apply()
+tick()
+win:close()
+getTextManager, screenW, screenH = keepTM, 1920, 1080
+UI.Toast.show, getKeyName = keepToast, nil
 
 -- ---------- 還原 ----------
 D._resetForTests()

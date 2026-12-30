@@ -124,8 +124,9 @@ enableRC4()
 luautils = {}
 assert(load(VANILLA_LUAUTILS, "=luautils.lua"))()
 
-local minuteHandlers = {}
-Events = { EveryOneMinute = { Add = function(fn) minuteHandlers[#minuteHandlers + 1] = fn end } }
+local minuteHandlers, bootHandler = {}, nil
+Events = { EveryOneMinute = { Add = function(fn) minuteHandlers[#minuteHandlers + 1] = fn end },
+    OnGameBoot = { Add = function(fn) bootHandler = fn end } }
 
 local function freshVanilla()
     PZAPI = nil
@@ -394,6 +395,20 @@ do
     check(protect(o) == 0 and has(disk[BK], "tickbox|MineMod|late|true"), "late 還沒註冊：不補，備份裡的 late 留著")
     o:addTickBox("late", "x", false)
     check(protect(o) == 1 and has(disk[MAIN], "tickbox|MineMod|late|true"), "加了 late 再呼叫：補回 late")
+end
+
+-- 框架自己的選項頁：三個檔各加各的選項，全部載完（OnGameBoot）才接備份
+do
+    local OWN = "tickbox|MinidoracatUIFor42|dockShown|false"
+    disk[MAIN], disk["MinidoracatUI/ModOptions_MinidoracatUIFor42.ini"] = "", OWN .. "\r\n"
+    session()
+    quiet(bootHandler)
+    check(disk[MAIN] == "", "還沒有框架的選項頁：什麼都不做、不拋錯")
+    local o = PZAPI.ModOptions:create("MinidoracatUIFor42", "x")
+    o:addTickBox("dockShown", "x", true)
+    quiet(bootHandler)
+    PZAPI.ModOptions:load()
+    check(has(disk[MAIN], OWN) and o.dict.dockShown.value == false, "主檔被清空：框架自己的設定也從備份補回")
 end
 
 -- 11. 參數不對、讀檔出錯：回 nil、不拋錯

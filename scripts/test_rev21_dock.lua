@@ -26,6 +26,7 @@ local core = { -- 同一張表：每幀路徑呼叫 getCore() 也不配置
     getOptionMoodleSize = function() return 1 end,
     getOptionFontSizeReal = function() return 1 end,
     getKey = function(_, name) if name == "MinidoracatUI_Dock" then return 52 end return 0 end,
+    isKey = function(_, name, key) return name == "MinidoracatUI_Dock" and key == 52 end,
 }
 getCore = function() return core end
 K.KEY_PERIOD = 52
@@ -100,6 +101,13 @@ local iniLayout, loads, saves = nil, 0, 0
 PZAPI = { ModOptions = { Dict = {} } }
 function PZAPI.ModOptions:create(id, name)
     local page = { modOptionsID = id, name = name, dict = {}, apply = function() end }
+    function page:addTickBox(oid, label, value, tooltip)
+        local o = { type = "tickbox", id = oid, name = label, tooltip = tooltip, value = value }
+        function o:getValue() return self.value end
+        function o:setValue(v) self.value = v end
+        self.dict[oid] = o
+        return o
+    end
     function page:addComboBox(oid, label, tooltip)
         local o = { type = "combobox", id = oid, name = label, tooltip = tooltip, values = {}, selected = 1 }
         function o:addItem(item, isSelected)
@@ -174,7 +182,7 @@ end
 local function at(el) return el:getAbsoluteX() .. "," .. el:getAbsoluteY() end
 local function register(from, to)
     for i = from, to do UI.Dock.register(spec("e" .. i, i)) end
-    if handlers.OnTick then handlers.OnTick() end -- register only marks dirty; the next poll lays out
+    if handlers.OnTickEvenPaused then handlers.OnTickEvenPaused() end -- register only marks dirty; the next poll lays out
 end
 local function unregister(from, to)
     for i = from, to do UI.Dock.unregister("e" .. i) end
@@ -194,8 +202,8 @@ local page = PZAPI.ModOptions.Dict.MinidoracatUIFor42
 local combo = page and page.dict.dockLayout
 check(page ~= nil and page.name == "UI_optionscreen_binding_MinidoracatUI" and combo ~= nil
     and combo.name == "IGUI_MinidoracatUI_Dock_Layout" and combo.tooltip == "IGUI_MinidoracatUI_Dock_Layout_tooltip"
-    and #combo.values == 3 and combo.values[1] == "[IGUI_MinidoracatUI_Dock_LayoutColumn]"
-    and combo.values[3] == "[IGUI_MinidoracatUI_Dock_LayoutGrid]" and combo.selected == 1 and loads == 0,
+    and #combo.values == 3 and combo.values[1].text == "[IGUI_MinidoracatUI_Dock_LayoutColumn]"
+    and combo.values[3].text == "[IGUI_MinidoracatUI_Dock_LayoutGrid]" and combo.selected == 1 and loads == 0,
     "選項 → MODS：框架頁多一個「工具列排版」下拉（直排／橫排／方格，預設直排）；載入時不讀 ini")
 
 -- ---------- 三種排版的尺寸與鏡射（右上預設位置：往左、往下長） ----------
@@ -292,11 +300,12 @@ local m0 = #menus
 h:onRightMouseDown(1, 1)
 h:onRightMouseUp(1, 1)
 local m = menus[#menus]
-check(#menus == m0 + 1 and #m.options == 4 and m.options[1].name == "[IGUI_MinidoracatUI_Dock_LayoutColumn]"
+check(#menus == m0 + 1 and #m.options == 5 and m.options[1].name == "[IGUI_MinidoracatUI_Dock_LayoutColumn]"
     and m.options[2].name == "[IGUI_MinidoracatUI_Dock_LayoutRow]" and m.options[3].name == "[IGUI_MinidoracatUI_Dock_LayoutGrid]"
     and m.options[4].name == "[IGUI_MinidoracatUI_Dock_ResetPosition]"
+    and m.options[5].name == "[IGUI_MinidoracatUI_Dock_HideBar]"
     and m.options[1].checkMark == true and not m.options[2].checkMark and not m.options[3].checkMark,
-    "把手按右鍵：選單是直排／橫排／方格／恢復預設位置，目前的排版打勾")
+    "把手按右鍵：選單是直排／橫排／方格／恢復預設位置／藏起工具列，目前的排版打勾")
 check(m.player == 0 and m.x == 122 + 40 + 4 and m.y == 624, "選單開在把手靠畫面中間那側（左半部 → 右邊）")
 pick(m, 3)
 check(p.layout == 3 and combo.selected == 3 and saves == 1 and iniLayout == 3 and at(h) == "122,624" and h.x == 4

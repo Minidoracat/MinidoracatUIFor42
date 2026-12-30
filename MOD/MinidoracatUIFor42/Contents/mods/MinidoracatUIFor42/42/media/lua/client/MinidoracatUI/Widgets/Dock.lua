@@ -5,7 +5,8 @@
 -- available entry in (order, id) order. 0 entries: hidden. 1 entry: that button alone, no handle.
 -- 2+ entries: a handle (click = collapse/expand) and 40x40 buttons laid out as a column, a row or a
 -- near-square grid (rev 21; the player picks it in Options -> MODS or from the handle's right-click menu).
--- The server picks the handle picture (sandbox MinidoracatUI.DockHandle): the mascot, Spiffo or an arrow.
+-- The handle picture (the mascot, Spiffo or an arrow) is the server's pick (sandbox MinidoracatUI.DockHandle)
+-- until the player picks their own (ModOptions "dockHandle").
 -- Entries grow toward the screen centre: the handle stays at the end nearest the screen edge, and changing
 -- layout, collapsing or entries coming and going never moves it (see "layout" below).
 -- rev 27: the player can make the idle dock translucent (ModOptions "dockOpacity"; full again under the
@@ -13,6 +14,9 @@
 -- fade) and hide entries (UI private storage MinidoracatUI/Dock.ini). While the player hides an entry the handle
 -- stays, even over 0 or 1 visible entries, so the settings stay reachable. Widgets/DockSettings.lua is the
 -- window for both (optional: without it the handle menu still has layout and opacity).
+-- The player can also turn the whole dock off (ModOptions "dockShown"; also in the settings window and the
+-- handle menu). Entries stay docked. The hotkey or the joypad menu then opens it for one focus session, which
+-- Esc / B, the hotkey again or activating an entry ends; badges and warnings never bring it up on their own.
 --
 -- Proven pieces reused from Widgets/FloatButton.lua (same constants and semantics):
 --   * setCapture drag with an absolute-mouse 4px threshold; pressing the handle or any entry
@@ -31,7 +35,10 @@
 -- Visibility: poll (OnTick, every POLL_MS) shows the dock again after a hide of its own (no entries,
 -- no player 0). A hide by vanilla -- Toggle UI, the Esc menu or any ISUIHandler.setVisibleAllUI(false),
 -- which lists what it hid and shows it again -- stays until vanilla restores it; meanwhile poll only ends a
--- focus session. Any other hide (a mod calling setVisible(false)) is undone by the next poll.
+-- focus session. Any other hide (a mod calling setVisible(false)) is undone by the next poll. A dock the player
+-- turned off is hidden by the dock itself: vanilla may still have it on its list and show it again, so panel and
+-- buttons draw nothing in that state (the engine draws the children of a panel that hides in its own prerender,
+-- UIElement.java:1609-1622).
 --
 -- Keyboard: keyBinding MinidoracatUI_Dock. Pressing it expands (remembering a collapsed state)
 -- and makes the dock a UI.Focus root: arrows move between entries as laid out on screen, Enter
@@ -95,6 +102,8 @@ local OPTIONS_ID = "MinidoracatUIFor42" -- the framework's Options -> MODS page 
 local OPTION_LAYOUT = "dockLayout"
 local OPTION_OPACITY = "dockOpacity"
 local OPACITY = { 1, 0.75, 0.5, 0.25 } -- ModOptions combobox index -> idle opacity
+local OPACITY_KEYS = { "IGUI_MinidoracatUI_Dock_Opacity100", "IGUI_MinidoracatUI_Dock_Opacity75",
+    "IGUI_MinidoracatUI_Dock_Opacity50", "IGUI_MinidoracatUI_Dock_Opacity25" }
 local filesOK, Files = pcall(require, "MinidoracatUI/IniFiles")
 local PREFS_FILE = "MinidoracatUI/Dock.ini" -- UI private storage: one "hidden=<id>" per hidden entry
 local PREFS_HEADER = "# MinidoracatUI toolbar: entries the player hid. Written by the UI library."
@@ -110,6 +119,9 @@ local idleAlpha = 1 -- the player's idle opacity
 local alpha = 1 -- what this frame draws with: idleAlpha, or 1 while the dock is in use
 local prefsSnapshot -- nil on read failure: changes stay in memory for this session
 local panel = nil
+-- the whole dock on/off; its functions live here too (this file is close to the 200 locals the debug-mode
+-- compiler allows). hidden = the player turned the dock off; peek = open for one focus session while off
+local bar = { hidden = false, peek = false, shownOption = nil, handleOption = nil }
 local dirty = true
 local nextPoll = 0
 local mascotProbed, mascotSleep, mascotAwake = false, nil, nil
@@ -117,6 +129,7 @@ local spiffoProbed, spiffoTex, spiffoScale = false, nil, 1
 local fontH = nil
 local endFocus -- forward: entry activation ends a joypad session before calling onClick
 local openSettings -- forward: the handle menu and the handle's keyboard activation open the settings window
+local hide -- forward: ending a session of a dock that is off hides it
 
 -- ---------- consumer callbacks (pcall; an error counts as nil/false) ----------
 
@@ -386,27 +399,64 @@ local function syncOpacity()
     idleAlpha = OPACITY[opacityIndex()]
 end
 
+local function saveOption(option, value)
+    if option == nil then return end
+    option:setValue(value)
+    pcall(PZAPI.ModOptions.save, PZAPI.ModOptions)
+end
+
+function bar.sync()
+    if bar.shownOption then bar.hidden = bar.shownOption:getValue() == false end
+    if not bar.hidden then bar.peek = false end
+    dirty = true
+end
+
+-- 1 = same as the server, 2.. = the player's own pick (HANDLE_* + 1)
+function bar.handleIndex()
+    local v = bar.handleOption and bar.handleOption:getValue()
+    if v == 2 or v == 3 or v == 4 then return v end
+    return 1
+end
+
+-- The options screen shows an option's tooltip for tick boxes but not for comboboxes (MainOptions.lua:2885-2909);
+-- a combobox does show the tooltip of its selected item (ISComboBox.lua:303-328,483-501), so every item carries it.
+local function addChoices(page, id, name, tooltip, keys)
+    local combo = page:addComboBox(id, name, tooltip)
+    local tip = getText(tooltip)
+    if TextWrap then
+        local ok, wrapped = pcall(TextWrap.tooltip, {}, tip, 300)
+        if ok then tip = wrapped end
+    end
+    for i = 1, #keys do
+        combo:addItem(keys[i], i == 1)
+        combo.values[i] = { text = combo.values[i], tooltip = tip }
+    end
+    return combo
+end
+
 local function createOptions()
     local M = PZAPI.ModOptions
     local page = M:getOptions(OPTIONS_ID)
     if page == nil then page = M:create(OPTIONS_ID, "UI_optionscreen_binding_MinidoracatUI") end
-    local combo = page:addComboBox(OPTION_LAYOUT, "IGUI_MinidoracatUI_Dock_Layout",
-        "IGUI_MinidoracatUI_Dock_Layout_tooltip")
-    combo:addItem("IGUI_MinidoracatUI_Dock_LayoutColumn", true)
-    combo:addItem("IGUI_MinidoracatUI_Dock_LayoutRow", false)
-    combo:addItem("IGUI_MinidoracatUI_Dock_LayoutGrid", false)
-    local opacity = page:addComboBox(OPTION_OPACITY, "IGUI_MinidoracatUI_Dock_OpacityOption",
-        "IGUI_MinidoracatUI_Dock_Opacity_tooltip")
-    opacity:addItem("IGUI_MinidoracatUI_Dock_Opacity100", true)
-    opacity:addItem("IGUI_MinidoracatUI_Dock_Opacity75", false)
-    opacity:addItem("IGUI_MinidoracatUI_Dock_Opacity50", false)
-    opacity:addItem("IGUI_MinidoracatUI_Dock_Opacity25", false)
+    bar.shownOption = page:addTickBox("dockShown", "IGUI_MinidoracatUI_Dock_ShowOption", true,
+        "IGUI_MinidoracatUI_Dock_ShowOption_tooltip")
+    bar.handleOption = addChoices(page, "dockHandle", "IGUI_MinidoracatUI_Dock_HandleOption",
+        "IGUI_MinidoracatUI_Dock_HandleOption_tooltip", { "IGUI_MinidoracatUI_Dock_HandleServer",
+            "Sandbox_MinidoracatUI_DockHandle_option1", "Sandbox_MinidoracatUI_DockHandle_option2",
+            "Sandbox_MinidoracatUI_DockHandle_option3" })
+    local combo = addChoices(page, OPTION_LAYOUT, "IGUI_MinidoracatUI_Dock_Layout",
+        "IGUI_MinidoracatUI_Dock_Layout_tooltip", { "IGUI_MinidoracatUI_Dock_LayoutColumn",
+            "IGUI_MinidoracatUI_Dock_LayoutRow", "IGUI_MinidoracatUI_Dock_LayoutGrid" })
+    local opacity = addChoices(page, OPTION_OPACITY, "IGUI_MinidoracatUI_Dock_OpacityOption",
+        "IGUI_MinidoracatUI_Dock_Opacity_tooltip", OPACITY_KEYS)
     -- Apply writes the picked index into the option before calling apply (MainOptions.lua:3760-3762):
     -- read it, do not reload the ini. Other options on the page chain their apply after this one.
     local previousApply = page.apply
     function page:apply()
         if previousApply then previousApply(self) end
         syncOpacity()
+        bar.sync()
+        listRev = listRev + 1 -- an open settings window shows the hotkey, saved just before this (MainOptions.lua:3706-3724)
         if panel then applyLayout(panel, layoutValue()) end
     end
     return combo, opacity
@@ -421,7 +471,8 @@ end
 
 local function activateEntry(rec, btn)
     local p = btn and btn.parent
-    if p and p._joy then endFocus(p) end -- launcher: the opened UI gets the joypad, not the dock
+    -- launcher: the opened UI gets the joypad, not the dock; a dock opened for one session is done
+    if p and (p._joy or bar.peek) then endFocus(p) end
     pcall(rec.spec.onClick, rec.spec)
 end
 
@@ -571,10 +622,7 @@ end
 -- ---------- handle right-click menu: layout, idle opacity, settings, reset position (vanilla ISContextMenu) ----------
 
 local function pickLayout(p, layout)
-    if layoutOption then
-        layoutOption:setValue(layout)
-        pcall(PZAPI.ModOptions.save, PZAPI.ModOptions)
-    end
+    saveOption(layoutOption, layout)
     applyLayout(p, layout)
 end
 
@@ -585,15 +633,9 @@ local function resetPosition(p)
 end
 
 local function pickOpacity(p, index)
-    if opacityOption then
-        opacityOption:setValue(index)
-        pcall(PZAPI.ModOptions.save, PZAPI.ModOptions)
-    end
+    saveOption(opacityOption, index)
     idleAlpha = OPACITY[index] or 1
 end
-
-local OPACITY_KEYS = { "IGUI_MinidoracatUI_Dock_Opacity100", "IGUI_MinidoracatUI_Dock_Opacity75",
-    "IGUI_MinidoracatUI_Dock_Opacity50", "IGUI_MinidoracatUI_Dock_Opacity25" }
 
 -- idle opacity as a sub-menu, the way the vanilla chat menu lists its own (ISChat.lua:274-287)
 local function addOpacityMenu(p, menu)
@@ -621,6 +663,8 @@ local function openLayoutMenu(p)
     addOpacityMenu(p, menu)
     if Settings then menu:addOption(getText("IGUI_MinidoracatUI_Dock_SettingsMenu"), p, openSettings) end
     menu:addOption(getText("IGUI_MinidoracatUI_Dock_ResetPosition"), p, resetPosition)
+    menu:addOption(getText(bar.hidden and "IGUI_MinidoracatUI_Dock_ShowOption" or "IGUI_MinidoracatUI_Dock_HideBar"),
+        p, bar.toggleFromMenu)
     -- beside the handle on the screen-centre side; vanilla keeps the menu on screen (keepOnScreen)
     local x = p._growLeft and (hx - menu.width - GAP) or (hx + CELL + GAP)
     menu:setX(x)
@@ -648,7 +692,39 @@ endFocus = function(p)
         if Focus.activeRoot == p then Focus.activeRoot = nil end
     end
     if was and not p.collapsed then setCollapsed(p, true, true) end
+    if bar.peek then
+        bar.peek, dirty = false, true
+        p._selfHidden = true
+        Focus.close(p) -- names the key whose press is ending the session, if one is
+        local key = p._focusCloseKey
+        p._focusCloseKey = nil
+        if key ~= nil then
+            bar.release.keys[#bar.release.keys + 1] = key
+            bar.awaitRelease()
+        end
+        hide(p, false)
+    end
 end
+
+-- The engine offers a key release to visible elements only (UIManager.java:1464-1470). The dock is gone as soon as
+-- Esc or Enter ends its session, so this empty element (0 x 0: no drawing, no mouse) stays for that release; else
+-- the game would open the pause menu or the chat with it.
+bar.Release = ISPanel:derive("MinidoracatUIDockRelease")
+
+-- every tick (the keyboard is read before it, GameWindow.java:305-362): up while a key is, also when vanilla has just
+-- hidden all UI
+function bar.awaitRelease()
+    local r = bar.release
+    if r == nil then return end
+    for i = #r.keys, 1, -1 do
+        if not GameKeyboard.isKeyDownRaw(r.keys[i]) then table.remove(r.keys, i) end
+    end
+    local waiting = #r.keys > 0
+    if r:getIsVisible() ~= waiting then r:setVisible(waiting) end
+end
+
+function bar.Release:onKeyRelease(key) Focus.release(key) end
+function bar.Release:isKeyConsumed(key) return Focus.consumed(key) end
 
 -- ---------- tooltip ----------
 
@@ -657,13 +733,16 @@ local function bindKeyTextRaw(bind)
     if opts and type(opts.keyText) == "table" then
         for _, v in ipairs(opts.keyText) do
             if not v.value and v.txt and v.txt:getName() == bind then
-                if not v.keyCode or v.keyCode == 0 then return nil end
+                local code = v.keyCode
+                if not code or code == 0 then code = v.altCode end -- only the second key is bound
+                if not code or code == 0 then return nil end
                 local prefix = opts.getKeyPrefix and opts.getKeyPrefix(v) or ""
-                return prefix .. getKeyName(v.keyCode)
+                return prefix .. getKeyName(code)
             end
         end
     end
     local code = getCore():getKey(bind)
+    if not code or code == 0 then code = getCore():getAltKey(bind) end
     if not code or code == 0 then return nil end
     return getKeyName(code)
 end
@@ -673,6 +752,39 @@ local function bindKeyText(bind)
     local ok, text = pcall(bindKeyTextRaw, bind)
     if ok and type(text) == "string" and text ~= "" then return text end
     return nil
+end
+
+-- ---------- the whole dock on/off ----------
+
+-- how a player who turned the dock off gets it back: the hotkey (when bound) and the options page
+function bar.backText()
+    local key = Focus and bindKeyText(BIND)
+    local screen, tab = getText("UI_mainscreen_option"), getText("UI_mainscreen_mods") -- vanilla's own labels
+    local page = getText("UI_optionscreen_binding_MinidoracatUI")
+    if key then return getText("IGUI_MinidoracatUI_Dock_HiddenKey", key, screen, tab, page) end
+    return getText("IGUI_MinidoracatUI_Dock_HiddenNoKey", screen, tab, page)
+end
+
+function bar.setShown(value)
+    bar.hidden = not value
+    saveOption(bar.shownOption, value)
+    bar.sync()
+end
+
+function bar.toggleFromMenu()
+    bar.setShown(bar.hidden)
+    if bar.hidden and UI.Toast then
+        UI.Toast.show({ title = getText("IGUI_MinidoracatUI_Dock_HiddenTitle"), message = bar.backText(),
+            maxLines = 4, holdMs = 9000 })
+    end
+end
+
+-- Vanilla has the whole UI off: Toggle UI, the Esc menu or a split-screen player being made (ISUIHandler.lua:5-33,
+-- CoopCharacterCreation.lua:229-252). Its list of what it hid is empty again once everything is back, and leaving
+-- a save resets Lua (IngameState.java:999), so no list outlives the menu it was made for.
+function bar.allUIHidden()
+    local a, b = ISUIHandler and ISUIHandler.visibleUI, CoopCharacterCreation and CoopCharacterCreation.visibleUI
+    return (type(a) == "table" and #a > 0) or (type(b) == "table" and #b > 0)
 end
 
 local function entryTip(rec)
@@ -858,8 +970,11 @@ local function drawUniform(el, tex, x, y, scale, a)
     el:drawTextureScaledUniform(tex, x, y, scale, a, 1, 1, 1)
 end
 
--- the server's pick (SandboxVars is the live value on clients too); missing or unknown values draw the mascot
+-- the player's own pick, else the server's (SandboxVars is the live value on clients too); missing or unknown
+-- values draw the mascot
 local function handleStyle()
+    local mine = bar.handleIndex()
+    if mine > 1 then return mine - 1 end
     local sv = SandboxVars and SandboxVars.MinidoracatUI
     local v = sv and sv.DockHandle
     if v == HANDLE_SPIFFO or v == HANDLE_ARROW then return v end
@@ -939,6 +1054,11 @@ local settingsModel = {
     opacity = opacityIndex,
     setOpacity = function(index) pickOpacity(panel, index) end,
     resetPosition = function() if panel then resetPosition(panel) end end,
+    barShown = function() return not bar.hidden end,
+    setBarShown = bar.setShown,
+    backText = bar.backText,
+    handle = bar.handleIndex,
+    setHandle = function(index) saveOption(bar.handleOption, index) end,
     rect = modelRect,
 }
 
@@ -952,7 +1072,7 @@ end
 
 function DockButton:prerender()
     local p = self.parent
-    if p == nil or p.theme == nil then return end
+    if p == nil or p.theme == nil or (bar.hidden and not bar.peek) then return end
     local c = p.theme.colors
     if self._rec == nil then
         drawHandle(self, p, c)
@@ -1112,18 +1232,20 @@ function DockButton:onMouseUpOutside(x, y) return releaseDock(self) end
 function DockButton:onRightMouseDown(x, y)
     local p = self.parent
     if p and not p._down and (self._rec == nil or self._rec.spec.onRightClick) then
-        self._rDown, self._rDownAt = true, getTimestampMs()
+        p._rDown, p._rDownAt = self, getTimestampMs()
     end
     return true
 end
 
 function DockButton:onRightMouseUp(x, y)
-    local paired = self._rDown and getTimestampMs() - (self._rDownAt or 0) < RIGHT_CLICK_EXPIRE_MS
-    self._rDown = nil
+    local p = self.parent
+    if p == nil then return true end
+    local paired = p._rDown == self and getTimestampMs() - p._rDownAt < RIGHT_CLICK_EXPIRE_MS
+    p._rDown = nil
     if not paired then return true end
     local rec = self._rec
     if rec == nil then
-        if self.parent then openLayoutMenu(self.parent) end
+        openLayoutMenu(p)
     elseif rec.spec.onRightClick then
         pcall(rec.spec.onRightClick, rec.spec)
     end
@@ -1131,7 +1253,8 @@ function DockButton:onRightMouseUp(x, y)
 end
 
 function DockButton:onRightMouseUpOutside(x, y)
-    self._rDown = nil
+    local p = self.parent
+    if p and p._rDown == self then p._rDown = nil end
 end
 
 -- ---------- panel ----------
@@ -1145,10 +1268,15 @@ local function handleClick(p)
     end
 end
 
-local function hide(p)
+hide = function(p, closeSettings)
     hideTip(p)
     endFocus(p)
-    if Settings then Settings.close() end
+    if Settings and closeSettings then Settings.close() end
+    if p._down then -- hidden in the middle of a drag
+        p._down:setCapture(false)
+        p._down, p._dragged = nil, nil
+    end
+    p._rDown = nil
     if p:getIsVisible() then
         p:setVisible(false)
         p._selfHidden = true -- poll undoes only a hide of our own
@@ -1169,6 +1297,7 @@ local function createPanel()
     p.theme = UI.Theme.create()
     p.collapsed = false -- first run: expanded
     syncOpacity()
+    bar.sync()
     p.layout = layoutValue()
     p._focusControls = {}
     p._focusList = { { kind = "group", controls = p._focusControls, captionSide = "none" } }
@@ -1178,6 +1307,15 @@ local function createPanel()
     p:setAlwaysOnTop(false) -- the Lua field alone does not reach the engine (ARCHITECTURE 3.4)
     p.handle = newButton(p, nil, handleClick)
     panel = p
+    if Focus then
+        local r = ISPanel.new(bar.Release, 0, 0, 0, 0)
+        r.keys = {}
+        r:setWantKeyEvents(true)
+        r:initialise()
+        r:addToUIManager()
+        r:setVisible(false)
+        bar.release = r
+    end
     if UI.CAPABILITIES.toastAvoid and UI.Toast and UI.Toast.setAvoid then
         UI.Toast.setAvoid(LAYOUT_KEY, avoidRect)
     end
@@ -1212,7 +1350,7 @@ local function poll(force)
     nextPoll = now + POLL_MS
     dirty = false
     if getSpecificPlayer(0) == nil then
-        if panel then hide(panel) end
+        if panel then hide(panel, true) end
         return
     end
     local created = panel == nil
@@ -1226,27 +1364,35 @@ local function poll(force)
         clamp(panel)
     end
     if not hasAny() then
-        hide(panel)
+        hide(panel, true)
+    elseif bar.hidden and not bar.peek then
+        hide(panel, false) -- the settings window stays open: its switch is the way back
     elseif panel._selfHidden then
-        panel._selfHidden = nil
-        panel:setVisible(true)
+        if not bar.allUIHidden() then -- turned on in the Esc menu: comes back with the rest of the UI
+            panel._selfHidden = nil
+            panel:setVisible(true)
+        end
     elseif not panel:getIsVisible() then
         endFocus(panel)
         -- hidden by someone else: wait while vanilla holds it, otherwise show it again (Workshop report 2026-11-05)
-        if not heldByVanilla(panel) then panel:setVisible(true) end
+        if not bar.hidden and not heldByVanilla(panel) then panel:setVisible(true) end
     end
 end
 
 function DockPanel:prerender()
     if getSpecificPlayer(0) == nil then
-        hide(self) -- back at the main menu the UIManager element survives
+        hide(self, true) -- back at the main menu the UIManager element survives
         return
     end
     poll(false)
-    if not self:getIsVisible() then return end
-    clamp(self)
     if self._kb and (Focus == nil or Focus.root ~= self) then endFocus(self) end
     if self._joy and not Focus.holdsJoypad(self) then endFocus(self) end
+    if bar.hidden and not bar.peek then -- vanilla showed it again, or the session just ended
+        hide(self, false)
+        return
+    end
+    if not self:getIsVisible() then return end
+    clamp(self)
     updateTip(self)
     -- rev 27: idle opacity, full while the dock is in use (children draw after this, with the same value)
     alpha = idleAlpha
@@ -1264,6 +1410,7 @@ end
 
 -- collapsed shell: one dot if anything is pending (counts are never summed), warn frame + chip
 function DockPanel:render()
+    if bar.hidden and not bar.peek then return end -- the engine finishes the frame in which prerender hid it
     if self.collapsed and hasHandle() then
         local anyPending, anyWarn = false, false
         for i = 1, #shown do
@@ -1373,7 +1520,7 @@ function Dock.unregister(id)
     if panel then
         evaluate() -- before the first panel, isAvailable could cache defaults before vanilla loads options
         relayout(panel)
-        if not hasAny() then hide(panel) end
+        if not hasAny() then hide(panel, true) end
     end
     dirty = true
 end
@@ -1391,12 +1538,14 @@ function Dock._resetForTests()
     if panel then
         hideTip(panel)
         panel:removeFromUIManager()
+        if bar.release then bar.release:removeFromUIManager() end
     end
     if Settings then Settings._resetForTests() end
     records, sorted, shown, listed, panel = {}, {}, {}, {}, nil
     hidden, hiddenOrder, hiddenLoaded, hiddenCount, listRev = {}, {}, false, 0, 0
     prefsSnapshot = nil
     idleAlpha, alpha = 1, 1
+    bar.hidden, bar.peek = false, false
     dirty, nextPoll = true, 0
     mascotProbed, mascotSleep, mascotAwake, fontH = false, nil, nil, nil
     spiffoProbed, spiffoTex, spiffoScale = false, nil, 1
@@ -1414,18 +1563,29 @@ local function initBinds()
     table.insert(keyBinding, { value = BIND, key = Keyboard.KEY_PERIOD })
 end
 
-local function boundKey()
-    return getCore():getKey(BIND)
+-- modifiers included: with Shift+. bound, . alone does nothing
+local function isBound(key)
+    return getCore():isKey(BIND, key)
+end
+
+-- the player turned the dock off: open it for the session the caller starts next. false = it stays closed
+function bar.openForSession(p)
+    if not bar.hidden or bar.allUIHidden() then return false end
+    bar.peek = true
+    p._selfHidden = true
+    poll(true)
+    bar.peek = p:getIsVisible() -- the last entry may have gone away just now
+    return bar.peek
 end
 
 local function onKeyPressed(key)
     if key == nil or key == 0 then return end
-    local ok, bound = pcall(boundKey)
-    if not ok or key ~= bound then return end
+    local ok, bound = pcall(isBound, key)
+    if not ok or not bound then return end
     local p = panel
-    if p == nil or not p:getIsVisible() or not hasAny() then return end
+    if p == nil or not hasAny() then return end
     if Focus == nil then
-        if hasHandle() then toggleCollapsed(p) end
+        if p:getIsVisible() and hasHandle() then toggleCollapsed(p) end
         return
     end
     if p._kb then
@@ -1433,6 +1593,7 @@ local function onKeyPressed(key)
         return
     end
     endFocus(p) -- a joypad session, if any
+    if (bar.hidden or not p:getIsVisible()) and not bar.openForSession(p) then return end
     beginFocus(p)
     p._kb = true
     Focus.onFocus(p)
@@ -1442,8 +1603,9 @@ end
 
 local function openForJoypad(playerNum)
     local p = panel
-    if Focus == nil or p == nil or not p:getIsVisible() or not hasAny() then return end
+    if Focus == nil or p == nil or not hasAny() then return end
     endFocus(p) -- a keyboard session, if any
+    if (bar.hidden or not p:getIsVisible()) and not bar.openForSession(p) then return end
     beginFocus(p)
     p._joy = true
     Focus.takeJoypad(p, playerNum)
@@ -1455,12 +1617,17 @@ end
 local function onFillWorldMenu(playerNum, context, worldobjects, test)
     if playerNum ~= 0 or Focus == nil then return end
     if not (JoypadState and JoypadState.players and JoypadState.players[playerNum + 1]) then return end
-    if panel == nil or not panel:getIsVisible() or not hasAny() then return end
+    if panel == nil or not hasAny() then return end
+    if not panel:getIsVisible() and (not bar.hidden or bar.allUIHidden()) then return end
     if test then return ISWorldObjectContextMenu.setTest() end -- ISBBQMenu.lua:9
     context:addOption(getText("IGUI_MinidoracatUI_Dock_Open"), playerNum, openForJoypad)
 end
 
+-- also while the game is paused (GameWindow.java:351-363, IngameState.java:1338)
 local function onTick()
+    -- not throttled: all UI off and on again between two polls must not bring back a dock that was only open for a moment
+    if bar.peek and panel and not panel:getIsVisible() then endFocus(panel) end
+    bar.awaitRelease()
     poll(false)
 end
 
@@ -1485,7 +1652,7 @@ end
 on("OnGameBoot", initBinds)
 on("OnKeyPressed", onKeyPressed)
 on("OnFillWorldObjectContextMenu", onFillWorldMenu)
-on("OnTick", onTick)
+on("OnTickEvenPaused", onTick)
 on("OnGameStart", onGameStart)
 on("OnResolutionChange", onResolutionChange)
 

@@ -1141,6 +1141,14 @@ function Focus.releaseJoypad(root)
     if Focus.root == root then st.stickTarget = nil end
     local data = getJoypadData and getJoypadData(p) or nil
     if data == nil then return end
+    -- 暫停選單開著時退場：原版開選單時記下各手把的焦點，回遊戲再照記的還（JoyPadSetup.lua:1169-1186）；
+    -- 記的是 root 就改成 root 該還的對象，不然手把會交給已經退場的 root。能不能用由原版當時判斷。
+    local kept = JoypadState and JoypadState.saveFocus
+    if type(kept) == "table" then
+        for i, el in pairs(kept) do
+            if el == root then kept[i] = saved end
+        end
+    end
     local back = stillThere(saved) and saved or nil
     local osk = borrowedBy(root)
     if osk ~= nil then

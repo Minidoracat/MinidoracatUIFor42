@@ -23,6 +23,7 @@ getCore = function()
         getOptionMoodleSize = function() return moodleOpt end,
         getOptionFontSizeReal = function() return fontOpt end,
         getKey = function(_, name) return keys[name] or 0 end,
+        isKey = function(_, name, key) return keys[name] == key end,
     }
 end
 getKeyName = function(code) if code == 53 then return "/" end return "K" .. tostring(code) end
@@ -132,7 +133,7 @@ local function panel()
 end
 local function tick()
     ctx.advance(300)
-    handlers.OnTick()
+    handlers.OnTickEvenPaused()
 end
 -- 可見的入口按鈕 id，由上而下
 local function ids(p)
