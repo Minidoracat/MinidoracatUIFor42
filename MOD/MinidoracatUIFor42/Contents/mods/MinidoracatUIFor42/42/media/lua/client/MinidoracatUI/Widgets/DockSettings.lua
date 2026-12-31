@@ -128,8 +128,8 @@ local function layout(w, n)
     return y
 end
 
--- wide enough for the switch label and every dropdown. Large text on a small screen: wide enough for each
--- dropdown to sit beside its label, then without the hint at the bottom
+-- wide enough for the switch label and every dropdown. When the list would have to be cut: wide enough for each
+-- dropdown to sit beside its label (a few pixels buy several rows), then a shorter list, then no hint at the bottom
 local function fitWindow(w, n)
     local core = getCore()
     local screenW = core:getScreenWidth()
@@ -142,7 +142,7 @@ local function fitWindow(w, n)
         full = math.max(full, PAD * 2 + measure(w.font, row.text) + GAP + row.dd.width)
     end
     setWidth(w, math.min(least, screenW))
-    if layout(w, n) <= w._screenH then return end
+    if layout(w, n) <= w._screenH and w.scroll.height == math.min(n, MAX_ROWS) * w._rowH then return end
     setWidth(w, math.min(full, screenW))
     if layout(w, n) <= w._screenH then return end
     w._hintLines = {}

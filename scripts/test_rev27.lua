@@ -959,20 +959,24 @@ tick()
 pick(openMenu(), 5)
 win = S._windowForTests()
 win:prerender(); win.body:prerender()
-local tall, rows = win.height, win.scroll.height / win._rowH
+local tall, narrow, rows = win.height, win.width, win.scroll.height / win._rowH
 screenH = tall - 60
 win:prerender(); win.body:prerender()
-check(rows == 10 and win.height <= screenH and win.scroll.height >= win._rowH and win.scroll.height % win._rowH == 0,
-    "14 個入口：平常列 10 列；畫面比視窗矮就少列幾列，整個視窗放得進畫面")
+check(rows == 10 and win.width > narrow and win.height <= screenH and win.scroll.height == 10 * win._rowH,
+    "14 個入口：畫面比視窗矮就先加寬（標籤和下拉同一行），10 列都還在")
+screenH = tall - 140
+win:prerender(); win.body:prerender()
+check(win.height <= screenH and win.scroll.height >= win._rowH and win.scroll.height < 10 * win._rowH and win.scroll.height % win._rowH == 0,
+    "加寬還不夠：少列幾列，整個視窗放得進畫面")
 screenH = 1080
 win:prerender(); win.body:prerender()
-check(win.height == tall, "畫面變高：回到 10 列")
+check(win.height == tall and win.width == narrow, "畫面變高：回到 10 列與原本的寬度")
 local scrolledTo
 win.scroll.scrollTo = function(_, el) scrolledTo = el end
 F.focusControl(win._boxes[10], true)
 win:prerender(); win.body:prerender()
 local idle = scrolledTo
-screenH = tall - 60
+screenH = tall - 140
 win:prerender(); win.body:prerender()
 check(idle == nil and scrolledTo == win._boxes[10], "焦點在最後一列時清單變短：捲到那一列，Enter 不會改到看不見的開關")
 screenH = 1080
@@ -1001,10 +1005,11 @@ win:prerender(); win.body:prerender()
 local inside = win.cbBar.label == win._barLabel and win.cbBar.tooltip == nil
 for _, row in ipairs(win._rows) do inside = inside and row.dd.x >= 0 and row.dd.x + row.dd.width <= win.width end
 check(inside and win.width <= screenW and win.height <= screenH, "字很大、畫面 1280x720、工具列關著：開關的字不截、下拉不超出視窗、視窗不超出畫面")
-local wide, hints = win.width, #win._hintLines
-screenH = win.height - 60 -- 少一列（44）還不夠
+local wide, hints, full = win.width, #win._hintLines, win.scroll.height
+screenH = win.height - 14 -- 寬度到頂了，少一列（44）就夠
 win:prerender(); win.body:prerender()
-check(win.width > wide and win.height <= screenH and #win._hintLines == hints, "再矮一點：視窗加寬，標籤和下拉排回同一行")
+check(full == 2 * win._rowH and win.scroll.height == win._rowH and win.width == wide and win.height <= screenH and #win._hintLines == hints,
+    "1280x720 加寬後 2 個入口都列得出；再矮一點才少列一列，說明還在")
 screenH = win.height - win.scroll.height + win._rowH - 20 -- 只留一列、寬度也到頂了還差 20
 win:prerender(); win.body:prerender()
 check(#win._hintLines == 0 and win.height <= screenH, "還是放不下：收掉最下面的說明")
