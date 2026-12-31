@@ -951,6 +951,23 @@ shift = true
 handlers.OnKeyPressed(52)
 check(not alone and F.root == p, "快捷鍵綁成 Shift＋.：單按 . 沒有反應，一起按才開")
 ctx.press(p, K.KEY_ESCAPE)
+-- OnKeyPressed 在放開時才來，那時 Shift 可能已經放開（GameKeyboard.java:36-52）
+ctx.held[52] = true
+handlers.OnKeyStartPressed(52)
+tick()
+shift, ctx.held[52] = false, nil
+handlers.OnKeyPressed(52)
+local early = F.root == p
+ctx.press(p, K.KEY_ESCAPE)
+handlers.OnKeyStartPressed(52)
+handlers.OnKeyPressed(52)
+check(early and F.root ~= p, "Shift 先放開也會開；之後單按 . 還是沒有反應")
+shift, ctx.held[52] = true, true
+handlers.OnKeyStartPressed(52)
+shift, ctx.held[52] = false, nil -- 放開被輸入框接走：OnKeyPressed 沒來
+tick()
+handlers.OnKeyPressed(52)
+check(F.root ~= p, "放開沒送到時，上一次的按下不留到下一次")
 core.isKey = keepIsKey
 
 -- 設定視窗不比畫面高：清單讓出位置，畫面變高再放回來

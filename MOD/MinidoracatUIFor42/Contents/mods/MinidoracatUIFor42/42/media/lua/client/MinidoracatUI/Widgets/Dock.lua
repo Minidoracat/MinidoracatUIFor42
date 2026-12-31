@@ -1545,7 +1545,7 @@ function Dock._resetForTests()
     hidden, hiddenOrder, hiddenLoaded, hiddenCount, listRev = {}, {}, false, 0, 0
     prefsSnapshot = nil
     idleAlpha, alpha = 1, 1
-    bar.hidden, bar.peek = false, false
+    bar.hidden, bar.peek, bar.armed = false, false, nil
     dirty, nextPoll = true, 0
     mascotProbed, mascotSleep, mascotAwake, fontH = false, nil, nil, nil
     spiffoProbed, spiffoTex, spiffoScale = false, nil, 1
@@ -1568,6 +1568,14 @@ local function isBound(key)
     return getCore():isKey(BIND, key)
 end
 
+-- OnKeyPressed fires on release (GameKeyboard.java:36-52), when Shift, Ctrl or Alt may be up already: remember that
+-- the press matched
+local function onKeyStartPressed(key)
+    if key == nil or key == 0 then return end
+    local ok, bound = pcall(isBound, key)
+    if ok and bound then bar.armed = key end
+end
+
 -- the player turned the dock off: open it for the session the caller starts next. false = it stays closed
 function bar.openForSession(p)
     if not bar.hidden or bar.allUIHidden() then return false end
@@ -1580,8 +1588,10 @@ end
 
 local function onKeyPressed(key)
     if key == nil or key == 0 then return end
+    local armed = key == bar.armed
+    if armed then bar.armed = nil end
     local ok, bound = pcall(isBound, key)
-    if not ok or not bound then return end
+    if not armed and (not ok or not bound) then return end
     local p = panel
     if p == nil or not hasAny() then return end
     if Focus == nil then
@@ -1627,6 +1637,8 @@ end
 local function onTick()
     -- not throttled: all UI off and on again between two polls must not bring back a dock that was only open for a moment
     if bar.peek and panel and not panel:getIsVisible() then endFocus(panel) end
+    -- the release went to a text box or a window: OnKeyPressed never came
+    if bar.armed and not GameKeyboard.isKeyDownRaw(bar.armed) then bar.armed = nil end
     bar.awaitRelease()
     poll(false)
 end
@@ -1650,6 +1662,7 @@ local function on(name, fn)
 end
 
 on("OnGameBoot", initBinds)
+on("OnKeyStartPressed", onKeyStartPressed)
 on("OnKeyPressed", onKeyPressed)
 on("OnFillWorldObjectContextMenu", onFillWorldMenu)
 on("OnTickEvenPaused", onTick)
