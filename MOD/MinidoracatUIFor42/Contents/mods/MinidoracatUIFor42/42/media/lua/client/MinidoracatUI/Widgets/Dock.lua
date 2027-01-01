@@ -437,7 +437,8 @@ end
 -- (MainScreen.lua:2165-2167), which were added before ours.
 function bar.hangTips()
     for option, map in pairs(bar.tips) do
-        if option.element then option.element:setToolTipMap(map) end
+        local e = option.element
+        if e and e.setToolTipMap then e:setToolTipMap(map) end -- another options screen may use its own control
     end
 end
 

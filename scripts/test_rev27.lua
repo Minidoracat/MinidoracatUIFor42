@@ -680,6 +680,8 @@ local function tipsHung()
         and tipOf(opacity) == "[IGUI_MinidoracatUI_Dock_Opacity_tooltip]"
 end
 handlers.OnMainMenuEnter() -- 裝了 Mod Manager 時原版頁沒有控制項：不出錯
+handleOpt.element = {} -- 別的選項頁放自己的控制項（沒有 setToolTipMap）：也不出錯
+handlers.OnMainMenuEnter()
 rebuildPage()
 handlers.OnMainMenuEnter()
 local atMenu = tipsHung()
