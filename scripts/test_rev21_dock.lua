@@ -202,8 +202,8 @@ local page = PZAPI.ModOptions.Dict.MinidoracatUIFor42
 local combo = page and page.dict.dockLayout
 check(page ~= nil and page.name == "UI_optionscreen_binding_MinidoracatUI" and combo ~= nil
     and combo.name == "IGUI_MinidoracatUI_Dock_Layout" and combo.tooltip == "IGUI_MinidoracatUI_Dock_Layout_tooltip"
-    and #combo.values == 3 and combo.values[1].text == "[IGUI_MinidoracatUI_Dock_LayoutColumn]"
-    and combo.values[3].text == "[IGUI_MinidoracatUI_Dock_LayoutGrid]" and combo.selected == 1 and loads == 0,
+    and #combo.values == 3 and combo.values[1] == "[IGUI_MinidoracatUI_Dock_LayoutColumn]"
+    and combo.values[3] == "[IGUI_MinidoracatUI_Dock_LayoutGrid]" and combo.selected == 1 and loads == 0,
     "選項 → MODS：框架頁多一個「工具列排版」下拉（直排／橫排／方格，預設直排）；載入時不讀 ini")
 
 -- ---------- 三種排版的尺寸與鏡射（右上預設位置：往左、往下長） ----------

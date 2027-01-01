@@ -121,7 +121,7 @@ local prefsSnapshot -- nil on read failure: changes stay in memory for this sess
 local panel = nil
 -- the whole dock on/off; its functions live here too (this file is close to the 200 locals the debug-mode
 -- compiler allows). hidden = the player turned the dock off; peek = open for one focus session while off
-local bar = { hidden = false, peek = false, shownOption = nil, handleOption = nil }
+local bar = { hidden = false, peek = false, shownOption = nil, handleOption = nil, tips = {} }
 local dirty = true
 local nextPoll = 0
 local mascotProbed, mascotSleep, mascotAwake = false, nil, nil
@@ -418,8 +418,8 @@ function bar.handleIndex()
     return 1
 end
 
--- The options screen shows an option's tooltip for tick boxes but not for comboboxes (MainOptions.lua:2885-2909);
--- a combobox does show the tooltip of its selected item (ISComboBox.lua:303-328,483-501), so every item carries it.
+-- The values stay plain strings, as addItem stores them: other options screens translate them one by one, and a table
+-- there stops the whole screen from opening (Mod Manager, ModOptionsScreen.lua:470).
 local function addChoices(page, id, name, tooltip, keys)
     local combo = page:addComboBox(id, name, tooltip)
     local tip = getText(tooltip)
@@ -427,11 +427,18 @@ local function addChoices(page, id, name, tooltip, keys)
         local ok, wrapped = pcall(TextWrap.tooltip, {}, tip, 300)
         if ok then tip = wrapped end
     end
-    for i = 1, #keys do
-        combo:addItem(keys[i], i == 1)
-        combo.values[i] = { text = combo.values[i], tooltip = tip }
-    end
+    for i = 1, #keys do combo:addItem(keys[i], i == 1) end
+    bar.tips[combo] = { defaultTooltip = tip }
     return combo
+end
+
+-- The options screen shows an option's tooltip for tick boxes but not for comboboxes (MainOptions.lua:2885-2909), so
+-- hang it on the finished control. The page is built by the vanilla OnMainMenuEnter and OnGameStart handlers
+-- (MainScreen.lua:2165-2167), which were added before ours.
+function bar.hangTips()
+    for option, map in pairs(bar.tips) do
+        if option.element then option.element:setToolTipMap(map) end
+    end
 end
 
 local function createOptions()
@@ -1645,6 +1652,7 @@ end
 
 local function onGameStart()
     poll(true)
+    bar.hangTips()
 end
 
 -- default first, then the layout saved for the new resolution (if any)
@@ -1667,6 +1675,7 @@ on("OnKeyPressed", onKeyPressed)
 on("OnFillWorldObjectContextMenu", onFillWorldMenu)
 on("OnTickEvenPaused", onTick)
 on("OnGameStart", onGameStart)
+on("OnMainMenuEnter", bar.hangTips)
 on("OnResolutionChange", onResolutionChange)
 
 UI.Dock = Dock

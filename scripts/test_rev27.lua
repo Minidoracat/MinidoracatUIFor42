@@ -264,7 +264,7 @@ check(UI.API_REVISION >= 27 and UI.CAPABILITIES.dockPrefs == true and type(S) ==
     "API_REVISION 進到 27；Dock 載入後 dockPrefs 翻 true，設定視窗模組載得到")
 check(opacity ~= nil and opacity.name == "IGUI_MinidoracatUI_Dock_OpacityOption"
     and opacity.tooltip == "IGUI_MinidoracatUI_Dock_Opacity_tooltip" and #opacity.values == 4
-    and opacity.values[1].text == "[IGUI_MinidoracatUI_Dock_Opacity100]" and opacity.values[4].text == "[IGUI_MinidoracatUI_Dock_Opacity25]"
+    and opacity.values[1] == "[IGUI_MinidoracatUI_Dock_Opacity100]" and opacity.values[4] == "[IGUI_MinidoracatUI_Dock_Opacity25]"
     and opacity.selected == 1 and loads == 0,
     "選項 → MODS：框架頁多一個「閒置時不透明度」下拉（100／75／50／25%，預設 100%）；載入時不讀 ini")
 
@@ -658,10 +658,34 @@ b1, b2 = button(p, "e1"), button(p, "e2")
 local shownOpt, handleOpt = page.dict.dockShown, page.dict.dockHandle
 check(shownOpt.type == "tickbox" and shownOpt.value == true and #handleOpt.values == 4 and handleOpt.selected == 1
     and p:getIsVisible(), "選項頁多一個「顯示家族工具列」（預設開）與「把手圖案」（預設跟伺服器），預設畫面照舊")
-check(handleOpt.values[4].tooltip == "[IGUI_MinidoracatUI_Dock_HandleOption_tooltip]"
-    and page.dict.dockLayout.values[2].tooltip == "[IGUI_MinidoracatUI_Dock_Layout_tooltip]"
-    and opacity.values[1].tooltip == "[IGUI_MinidoracatUI_Dock_Opacity_tooltip]",
-    "選項頁的下拉：說明掛在每個選項上（原版只替勾選框顯示整項的說明）")
+local combos, plain = 0, true
+for _, o in pairs(page.dict) do
+    if o.type == "combobox" then
+        combos = combos + 1
+        for i = 1, #o.values do plain = plain and type(o.values[i]) == "string" end
+    end
+end
+check(combos == 3 and plain,
+    "選項頁的下拉：選項值都是字串（Mod Manager 的設定頁逐項翻譯選項值，放 table 整頁打不開）")
+-- 原版在進主選單、進遊戲時各重建一次選項頁，每次都是新的控制項
+local function rebuildPage()
+    for _, o in pairs(page.dict) do
+        if o.type == "combobox" then o.element = { setToolTipMap = function(e, map) e.tooltip = map end } end
+    end
+end
+local function tipOf(o) return o.element.tooltip and o.element.tooltip.defaultTooltip end
+local function tipsHung()
+    return tipOf(handleOpt) == "[IGUI_MinidoracatUI_Dock_HandleOption_tooltip]"
+        and tipOf(page.dict.dockLayout) == "[IGUI_MinidoracatUI_Dock_Layout_tooltip]"
+        and tipOf(opacity) == "[IGUI_MinidoracatUI_Dock_Opacity_tooltip]"
+end
+handlers.OnMainMenuEnter() -- 裝了 Mod Manager 時原版頁沒有控制項：不出錯
+rebuildPage()
+handlers.OnMainMenuEnter()
+local atMenu = tipsHung()
+rebuildPage()
+handlers.OnGameStart()
+check(atMenu and tipsHung(), "選項頁的下拉：說明掛在建好的控制項上，主選單與遊戲中都有（原版只替勾選框顯示整項的說明）")
 
 getKeyName = function() return "." end
 local keepToast, notes = UI.Toast.show, {}

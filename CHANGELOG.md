@@ -12,6 +12,14 @@
 
 格式基於 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 `{PZ版本}-{主版本}.{次版本}.{修訂}` 格式。
 
+## [Unreleased]
+
+### 修正
+
+- **裝了 Mod Manager 時，模組設定頁又打得開了**。0.27.0 更新後，同時裝著 Mod Manager（或再加 Mod Manager Extension）的人一開模組設定頁就跳錯誤，頁面不出現，選單也回不來。這是我們的問題，不是 Mod Manager 的。
+
+> 技術要點：`PZAPI.ModOptions` 下拉的 `values` 改回純字串。
+
 ## [42.23.0-0.27.0] - 2027-01-01
 
 ### 新增
