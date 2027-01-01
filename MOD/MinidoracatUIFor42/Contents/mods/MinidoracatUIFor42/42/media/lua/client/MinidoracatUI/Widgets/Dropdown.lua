@@ -357,14 +357,15 @@ function Popup:isKeyConsumed(key)
     return Focus.consumed(key)
 end
 
--- 手把：A＝Enter、B＝Esc、十字鍵上下＝方向鍵
+-- 手把：A＝Enter、B＝Esc、十字鍵上下＝方向鍵。看不見時不收（分割畫面：別人開暫停選單藏起所有介面，
+-- 原版照樣把這支手把的按鍵送來，JoyPadSetup.lua:440-446）；十字鍵只移游標，也一樣不收
 function Popup:onJoypadDown(button, joypadData)
-    if self.owner == nil or Joypad == nil then return end
+    if self.owner == nil or Joypad == nil or not self:getIsVisible() then return end
     if button == Joypad.AButton then popupKey(self, Keyboard.KEY_RETURN)
     elseif button == Joypad.BButton then popupKey(self, Keyboard.KEY_ESCAPE) end
 end
-function Popup:onJoypadDirUp() if self.owner ~= nil then popupKey(self, Keyboard.KEY_UP) end end
-function Popup:onJoypadDirDown() if self.owner ~= nil then popupKey(self, Keyboard.KEY_DOWN) end end
+function Popup:onJoypadDirUp() if self.owner ~= nil and self:getIsVisible() then popupKey(self, Keyboard.KEY_UP) end end
+function Popup:onJoypadDirDown() if self.owner ~= nil and self:getIsVisible() then popupKey(self, Keyboard.KEY_DOWN) end end
 function Popup:onJoypadBeforeDeactivate() closePopup() end
 
 -- ============================================================

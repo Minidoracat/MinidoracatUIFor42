@@ -1155,12 +1155,18 @@ function Focus.releaseJoypad(root)
         osk.prevFocus, osk.textEntryBox = back, nil
         pcall(osk.hide, osk)
     elseif data.focus ~= root then
-        -- 浮層還開著時父窗先退場：把歸還對象交給浮層，不動目前持有者。
+        -- 浮層還開著時父窗先退場：把歸還對象交給浮層，不動目前持有者。原版對話框記在 prevFocus，關掉時不檢查就還
+        -- （ISTradingUI.lua:877-881、ISModalDialog.lua:40-56）：留著 root 會把手把交給退場的、或已經換別人在用的清單。
         local child = data.focus
-        if type(child) == "table" and child._focusJoyPlayer == p and child._focusJoyRestore == root then
+        if type(child) ~= "table" then return end
+        if child._focusJoyPlayer == p and child._focusJoyRestore == root then
             child._focusJoyRestore = saved
-            if data.prevfocus == root then data.prevfocus, data.prevprevfocus = saved, nil end
+        elseif child.prevFocus == root then
+            child.prevFocus = back
+        else
+            return
         end
+        if data.prevfocus == root then data.prevfocus, data.prevprevfocus = saved, nil end
         return
     end
     data.focus = back

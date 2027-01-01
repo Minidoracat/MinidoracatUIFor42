@@ -542,14 +542,14 @@ function Menu:isKeyConsumed(key)
     return Focus.consumed(key)
 end
 
--- 手把：A＝Enter、B＝Esc、十字鍵上下＝方向鍵
+-- 手把：A＝Enter、B＝Esc、十字鍵上下＝方向鍵；看不見時不收（同 Dropdown 的清單）
 function Menu:onJoypadDown(button, joypadData)
-    if menuOpen ~= self or Joypad == nil then return end
+    if menuOpen ~= self or Joypad == nil or not self:getIsVisible() then return end
     if button == Joypad.AButton then menuKey(self, Keyboard.KEY_RETURN)
     elseif button == Joypad.BButton then menuKey(self, Keyboard.KEY_ESCAPE) end
 end
-function Menu:onJoypadDirUp() if menuOpen == self then menuKey(self, Keyboard.KEY_UP) end end
-function Menu:onJoypadDirDown() if menuOpen == self then menuKey(self, Keyboard.KEY_DOWN) end end
+function Menu:onJoypadDirUp() if menuOpen == self and self:getIsVisible() then menuKey(self, Keyboard.KEY_UP) end end
+function Menu:onJoypadDirDown() if menuOpen == self and self:getIsVisible() then menuKey(self, Keyboard.KEY_DOWN) end end
 function Menu:onJoypadBeforeDeactivate() closeMenu() end
 
 local function openMenu(bar)

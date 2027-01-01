@@ -11,6 +11,7 @@ print("分割畫面：第二位的手把打開清單")
 
 local function panel()
     local p = ISPanel.new(ISPanel, 0, 0, 10, 10)
+    p.onJoypadDown, p.onJoypadDirDown = function() end, function() end -- 原版 ISUIElement 都有，什麼都不做
     p:addToUIManager()
     return p
 end
@@ -44,18 +45,19 @@ for _, kind in ipairs(kinds) do
         local button, value = kind.build(win)
         return win, button, value, function() return clicks end
     end
-    -- 照玩家的路徑：焦點框在那顆鈕上，按 A
-    local function open(win, button, player)
-        F.focusControl(button, true)
-        win:onJoypadDown(Joypad.AButton, joy[player + 1])
-        return kind.popup()
-    end
     local function press(player, ...)
         for _, what in ipairs({ ... }) do
             local focus = joy[player + 1].focus
+            if focus == nil then return end -- 手把回到角色身上，這一下不歸介面管
             if what == "down" then focus:onJoypadDirDown(joy[player + 1])
             else focus:onJoypadDown(Joypad[what], joy[player + 1]) end
         end
+    end
+    -- 照玩家的路徑：焦點框在那顆鈕上，這位玩家的手把按 A（交給他此刻拿著的視窗）
+    local function open(button, player)
+        F.focusControl(button, true)
+        press(player, "AButton")
+        return kind.popup()
     end
     local function pads(first, second)
         return getJoypadFocus(0) == first and getJoypadFocus(1) == second
@@ -72,7 +74,7 @@ for _, kind in ipairs(kinds) do
     F.takeJoypad(two, 1)
     local before, oneBefore = value(), oneValue()
 
-    local list = open(two, button, 1)
+    local list = open(button, 1)
     check(list:getIsVisible() and pads(one, list), kind.name .. "：第二位打開，清單在第二位手上，第一位還拿著自己的視窗")
     press(0, "down", "AButton")
     check(oneClicks() == 1 and list:getIsVisible() and value() == before and pads(one, list),
@@ -81,17 +83,38 @@ for _, kind in ipairs(kinds) do
     check(not list:getIsVisible() and value() ~= before and pads(one, two) and F.focused() == button,
         kind.name .. "：第二位選得到，關掉後回到自己的視窗和那顆鈕")
     before = value()
-    open(two, button, 1)
+    open(button, 1)
     press(1, "BButton")
     check(not list:getIsVisible() and value() == before and two:getIsVisible() and pads(one, two),
         kind.name .. "：第二位按 B 只關清單、不改值，回到自己的視窗")
-    open(two, button, 1)
-    open(one, oneButton, 0)
+    open(button, 1)
+    open(oneButton, 0)
     check(list:getIsVisible() and pads(list, two), kind.name .. "：第一位也打開，第二位的先關掉並回到自己的視窗")
     press(0, "BButton")
     check(not list:getIsVisible() and oneValue() == oneBefore and pads(one, two), kind.name .. "：第一位關掉，也回到自己的視窗")
 
-    open(two, button, 1)
+    -- 第一位開暫停選單：原版藏起所有介面，但第二位的手把照樣送到清單（JoyPadSetup.lua:299-312、440-446）
+    open(button, 1)
+    list.visible, two.visible = false, false
+    press(1, "down", "RBumper", "AButton", "BButton")
+    list.visible, two.visible = true, true
+    local untouched = value() == before and pads(one, list)
+    press(1, "AButton") -- 游標沒被移走：選到的還是原本那一項
+    check(untouched and not list:getIsVisible() and value() == before and pads(one, two),
+        kind.name .. "：暫停時清單看不見，第二位按什麼都不算；回到遊戲後接著用")
+
+    -- 原版對話框（交易邀請）蓋上來時記住清單，關掉就還給它（ISTradingUI.lua:877-881、ISModalDialog.lua:40-56）
+    open(button, 1)
+    local modal = panel()
+    modal.prevFocus = getJoypadFocus(1)
+    setJoypadFocus(1, modal)
+    open(oneButton, 0)
+    local asked = pads(list, modal)
+    setJoypadFocus(1, modal.prevFocus)
+    check(asked and pads(list, two), kind.name .. "：第二位被對話框打斷、第一位接著打開，答完對話框回到第二位自己的視窗")
+    press(0, "BButton")
+
+    open(button, 1)
     two:close()
     list:prerender()
     check(not list:getIsVisible() and pads(one, hud2), kind.name .. "：清單開著時視窗被關掉，還給第二位開窗前的畫面")
@@ -99,7 +122,7 @@ for _, kind in ipairs(kinds) do
     -- 原版死亡畫面直接寫 focus，不走 setJoypadFocus（ISPostDeathUI.lua:236-243）
     two:setVisible(true)
     F.takeJoypad(two, 1)
-    open(two, button, 1)
+    open(button, 1)
     local death = panel()
     joy[2].focus = death
     list:prerender()
@@ -114,10 +137,19 @@ for _, kind in ipairs(kinds) do
     two:setVisible(true)
     F.takeJoypad(two, 1)
     before = value()
-    open(two, button, 1)
+    open(button, 1)
     local held = pads(nil, list)
     if held then press(1, "down", "AButton") end
     check(held and value() ~= before and pads(nil, two), kind.name .. "：第一位沒接手把時，第二位照樣打得開、選得到、回到視窗")
+    F.releaseJoypad(two)
+    joy[4] = { player = 3, focus = panel() }
+    F.takeJoypad(two, 3)
+    open(button, 3)
+    held = getJoypadFocus(3) == list and pads(nil, hud2)
+    press(3, "BButton")
+    check(held and getJoypadFocus(3) == two and pads(nil, hud2), kind.name .. "：第四位打開，也是第四位自己的")
+    F.releaseJoypad(two)
+    joy[4] = nil
     one:close()
     two:close()
     if list:getIsVisible() then list:prerender() end
@@ -127,16 +159,16 @@ for _, kind in ipairs(kinds) do
     local solo, soloButton, soloValue = window(false)
     solo:addToUIManager()
     before = soloValue()
-    open(solo, soloButton, 0)
+    open(soloButton, 0)
     held = getJoypadFocus(0) == list
     press(0, "down", "AButton")
     check(held and soloValue() ~= before and getJoypadFocus(0) == solo and F.focused() == soloButton,
         kind.name .. "：單人照舊打得開、選得到、回到視窗")
     before = soloValue()
-    open(solo, soloButton, 0)
+    open(soloButton, 0)
     press(0, "BButton")
     local back = soloValue() == before and getJoypadFocus(0) == solo
-    open(solo, soloButton, 0)
+    open(soloButton, 0)
     solo:close()
     list:prerender()
     check(back and not list:getIsVisible() and getJoypadFocus(0) == hud1, kind.name .. "：單人按 B 回到視窗；視窗被關掉就還給開窗前的畫面")
