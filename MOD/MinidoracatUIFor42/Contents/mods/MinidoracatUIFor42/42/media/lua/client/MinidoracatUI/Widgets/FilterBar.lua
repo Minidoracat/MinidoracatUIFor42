@@ -542,14 +542,18 @@ function Menu:isKeyConsumed(key)
     return Focus.consumed(key)
 end
 
--- 手把：A＝Enter、B＝Esc、十字鍵上下＝方向鍵；看不見時不收（同 Dropdown 的清單）
+-- 手把事件只收看得見時、目前借手把的那一位的（同 Dropdown 的清單）
+local function fromHolder(m, joypadData)
+    return menuOpen == m and m:getIsVisible() and joypadData.player == m._focusJoyPlayer
+end
+-- 手把：A＝Enter、B＝Esc、十字鍵上下＝方向鍵
 function Menu:onJoypadDown(button, joypadData)
-    if menuOpen ~= self or Joypad == nil or not self:getIsVisible() then return end
+    if Joypad == nil or not fromHolder(self, joypadData) then return end
     if button == Joypad.AButton then menuKey(self, Keyboard.KEY_RETURN)
     elseif button == Joypad.BButton then menuKey(self, Keyboard.KEY_ESCAPE) end
 end
-function Menu:onJoypadDirUp() if menuOpen == self and self:getIsVisible() then menuKey(self, Keyboard.KEY_UP) end end
-function Menu:onJoypadDirDown() if menuOpen == self and self:getIsVisible() then menuKey(self, Keyboard.KEY_DOWN) end end
+function Menu:onJoypadDirUp(joypadData) if fromHolder(self, joypadData) then menuKey(self, Keyboard.KEY_UP) end end
+function Menu:onJoypadDirDown(joypadData) if fromHolder(self, joypadData) then menuKey(self, Keyboard.KEY_DOWN) end end
 function Menu:onJoypadBeforeDeactivate() closeMenu() end
 function Menu:onGainJoypadFocus(joypadData) -- 只收目前借手把的那一位（同 Dropdown 的清單）
     if joypadData.player ~= self._focusJoyPlayer then joypadData.focus = nil end

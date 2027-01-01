@@ -710,21 +710,22 @@ function Popup:isKeyConsumed(key)
     return Focus.consumed(key)
 end
 
--- 手把：A＝Enter、B＝Esc、十字鍵＝方向鍵，LB／RB＝Shift+Tab／Tab（手把沒有 Tab）；看不見時不收（同 Dropdown 的清單）
-local function joypadKey(self, key)
-    if active == self and self:getIsVisible() then popupKey(self, key) end
+-- 手把事件只收看得見時、目前借手把的那一位的（同 Dropdown 的清單）
+local function fromHolder(p, joypadData)
+    return active == p and p:getIsVisible() and joypadData.player == p._focusJoyPlayer
 end
+-- 手把：A＝Enter、B＝Esc、十字鍵＝方向鍵，LB／RB＝Shift+Tab／Tab（手把沒有 Tab）
 function Popup:onJoypadDown(button, joypadData)
-    if active ~= self or Joypad == nil or not self:getIsVisible() then return end
+    if Joypad == nil or not fromHolder(self, joypadData) then return end
     if button == Joypad.AButton then popupKey(self, Keyboard.KEY_RETURN)
     elseif button == Joypad.BButton then popupKey(self, Keyboard.KEY_ESCAPE)
     elseif button == Joypad.LBumper then stepFocus(self, -1)
     elseif button == Joypad.RBumper then stepFocus(self, 1) end
 end
-function Popup:onJoypadDirUp() joypadKey(self, Keyboard.KEY_UP) end
-function Popup:onJoypadDirDown() joypadKey(self, Keyboard.KEY_DOWN) end
-function Popup:onJoypadDirLeft() joypadKey(self, Keyboard.KEY_LEFT) end
-function Popup:onJoypadDirRight() joypadKey(self, Keyboard.KEY_RIGHT) end
+function Popup:onJoypadDirUp(joypadData) if fromHolder(self, joypadData) then popupKey(self, Keyboard.KEY_UP) end end
+function Popup:onJoypadDirDown(joypadData) if fromHolder(self, joypadData) then popupKey(self, Keyboard.KEY_DOWN) end end
+function Popup:onJoypadDirLeft(joypadData) if fromHolder(self, joypadData) then popupKey(self, Keyboard.KEY_LEFT) end end
+function Popup:onJoypadDirRight(joypadData) if fromHolder(self, joypadData) then popupKey(self, Keyboard.KEY_RIGHT) end end
 function Popup:onJoypadBeforeDeactivate() DatePicker.close() end
 function Popup:onGainJoypadFocus(joypadData) -- 只收目前借手把的那一位（同 Dropdown 的清單）
     if joypadData.player ~= self._focusJoyPlayer then joypadData.focus = nil end

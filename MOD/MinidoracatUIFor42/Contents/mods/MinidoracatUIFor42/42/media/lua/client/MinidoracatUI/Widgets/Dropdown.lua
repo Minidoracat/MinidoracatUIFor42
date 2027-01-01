@@ -357,15 +357,19 @@ function Popup:isKeyConsumed(key)
     return Focus.consumed(key)
 end
 
--- 手把：A＝Enter、B＝Esc、十字鍵上下＝方向鍵。看不見時不收（分割畫面：別人開暫停選單藏起所有介面，
--- 原版照樣把這支手把的按鍵送來，JoyPadSetup.lua:440-446）；十字鍵只移游標，也一樣不收
+-- 手把事件只收看得見時、目前借手把的那一位的（分割畫面）：別人開暫停選單藏起所有介面時，原版照樣把按鍵送來
+-- （JoyPadSetup.lua:440-446）；原版關世界地圖把焦點還到這裡時，先送一輪按鍵才呼叫 onGainJoypadFocus（ISWorldMap.lua:1180）
+local function fromHolder(p, joypadData)
+    return p.owner ~= nil and p:getIsVisible() and joypadData.player == p._focusJoyPlayer
+end
+-- 手把：A＝Enter、B＝Esc、十字鍵上下＝方向鍵
 function Popup:onJoypadDown(button, joypadData)
-    if self.owner == nil or Joypad == nil or not self:getIsVisible() then return end
+    if Joypad == nil or not fromHolder(self, joypadData) then return end
     if button == Joypad.AButton then popupKey(self, Keyboard.KEY_RETURN)
     elseif button == Joypad.BButton then popupKey(self, Keyboard.KEY_ESCAPE) end
 end
-function Popup:onJoypadDirUp() if self.owner ~= nil and self:getIsVisible() then popupKey(self, Keyboard.KEY_UP) end end
-function Popup:onJoypadDirDown() if self.owner ~= nil and self:getIsVisible() then popupKey(self, Keyboard.KEY_DOWN) end end
+function Popup:onJoypadDirUp(joypadData) if fromHolder(self, joypadData) then popupKey(self, Keyboard.KEY_UP) end end
+function Popup:onJoypadDirDown(joypadData) if fromHolder(self, joypadData) then popupKey(self, Keyboard.KEY_DOWN) end end
 function Popup:onJoypadBeforeDeactivate() closePopup() end
 -- 清單全 session 共用一份：原版介面記著它、關掉時直接還過來（ISTradingUI.lua:722-731），那時它可能已關掉或換別人在用。
 -- 不是目前借手把的那一位就不收，手把回到角色；原版換焦點後才呼叫這裡，准許在這裡改 focus（JoyPadSetup.lua:608-640）

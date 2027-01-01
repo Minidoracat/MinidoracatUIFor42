@@ -118,10 +118,14 @@ for _, kind in ipairs(kinds) do
         joy[player + 1].focus = list
         if list.onGainJoypadFocus then list:onGainJoypadFocus(joy[player + 1]) end
     end
+    joy[2].focus = list
+    press(1, "down", "AButton", "BButton") -- 原版先送這一輪按鍵才通知（關世界地圖，ISWorldMap.lua:1180）
+    local ignored = list:getIsVisible() and oneValue() == oneBefore
     given(1)
     given(0)
-    asked = pads(list, nil)
-    press(0, "BButton")
+    asked = ignored and pads(list, nil)
+    press(0, "AButton") -- 游標沒被第二位移走：選到的還是原本那一項
+    asked = asked and oneValue() == oneBefore
     given(1)
     check(asked and pads(one, nil), kind.name .. "：原版把別人正在用的、或已關掉的清單還給第二位，手把回到角色，第一位不受影響")
     joy[2].focus = two

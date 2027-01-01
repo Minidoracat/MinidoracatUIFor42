@@ -396,7 +396,7 @@ mid:removeChild(field)
 field.parent = nil
 
 -- ---------- 手把：借焦點與歸還 ----------
-ctx.joy[1] = { focus = nil }
+ctx.joy[1] = { player = 0, focus = nil }
 local jwin = UI.Window.new{ x = 0, y = 0, width = 500, height = 300, title = "J" }
 local jfield = DateField.new{ x = 10, y = 40, text = "2026-09-07", onChange = onChange }
 jwin:addChild(jfield)
@@ -404,15 +404,15 @@ jwin:addToUIManager()
 local heldByWin = ctx.joy[1].focus == jwin
 jfield._button:forceClick()
 local borrowed = ctx.joy[1].focus == p
-p:onJoypadDown(Joypad.BButton)
+p:onJoypadDown(Joypad.BButton, ctx.joy[1])
 check(heldByWin and borrowed and not p:getIsVisible() and ctx.joy[1].focus == jwin,
     "手把：視窗持有焦點時 popup 借走，B 關閉後還給視窗")
 jfield._button:forceClick()
-p:onJoypadDirRight()
-p:onJoypadDown(Joypad.RBumper)
+p:onJoypadDirRight(ctx.joy[1])
+p:onJoypadDown(Joypad.RBumper, ctx.joy[1])
 local rb = p.kbButton
-p:onJoypadDown(Joypad.LBumper)
-p:onJoypadDown(Joypad.AButton)
+p:onJoypadDown(Joypad.LBumper, ctx.joy[1])
+p:onJoypadDown(Joypad.AButton, ctx.joy[1])
 check(rb == p.navButtons[1] and jfield:getText() == "2026-09-08" and ctx.joy[1].focus == jwin,
     "手把：十字鍵移游標、RB／LB 走 chip、A 在日格寫入並歸還焦點")
 jfield._button:forceClick()

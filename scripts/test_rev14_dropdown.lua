@@ -324,7 +324,7 @@ mid:removeChild(ad)
 ad.parent = nil
 
 -- ---------- 手把：借焦點與歸還 ----------
-ctx.joy[1] = { focus = nil }
+ctx.joy[1] = { player = 0, focus = nil }
 local jwin = UI.Window.new{ x = 0, y = 0, width = 500, height = 300, title = "J" }
 local jd = D.new{ x = 10, y = 40, options = { { id = "a" }, { id = "b" } }, selected = "a", onChange = onChange }
 jwin:addChild(jd)
@@ -334,12 +334,12 @@ calls = {}
 jd:forceClick()
 p = D._popupForTests()
 local borrowed = ctx.joy[1].focus == p
-p:onJoypadDown(Joypad.BButton)
+p:onJoypadDown(Joypad.BButton, ctx.joy[1])
 ok(heldByWin and borrowed and not jd:isOpen() and ctx.joy[1].focus == jwin and #calls == 0,
     "手把：視窗持有焦點時清單借走，B 關閉不改值、還給視窗")
 jd:forceClick()
-p:onJoypadDirDown()
-p:onJoypadDown(Joypad.AButton)
+p:onJoypadDirDown(ctx.joy[1])
+p:onJoypadDown(Joypad.AButton, ctx.joy[1])
 ok(#calls == 1 and calls[1].id == "b" and calls[1].open == false and not jd:isOpen() and ctx.joy[1].focus == jwin,
     "手把：十字鍵下移、A 選取（先關再回呼）並歸還焦點")
 jd:forceClick()
