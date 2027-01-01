@@ -367,6 +367,11 @@ end
 function Popup:onJoypadDirUp() if self.owner ~= nil and self:getIsVisible() then popupKey(self, Keyboard.KEY_UP) end end
 function Popup:onJoypadDirDown() if self.owner ~= nil and self:getIsVisible() then popupKey(self, Keyboard.KEY_DOWN) end end
 function Popup:onJoypadBeforeDeactivate() closePopup() end
+-- 清單全 session 共用一份：原版介面記著它、關掉時直接還過來（ISTradingUI.lua:722-731），那時它可能已關掉或換別人在用。
+-- 不是目前借手把的那一位就不收，手把回到角色；原版換焦點後才呼叫這裡，准許在這裡改 focus（JoyPadSetup.lua:608-640）
+function Popup:onGainJoypadFocus(joypadData)
+    if joypadData.player ~= self._focusJoyPlayer then joypadData.focus = nil end
+end
 
 -- ============================================================
 -- 元件

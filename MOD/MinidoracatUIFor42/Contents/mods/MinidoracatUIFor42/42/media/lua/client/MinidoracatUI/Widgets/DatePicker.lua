@@ -726,6 +726,9 @@ function Popup:onJoypadDirDown() joypadKey(self, Keyboard.KEY_DOWN) end
 function Popup:onJoypadDirLeft() joypadKey(self, Keyboard.KEY_LEFT) end
 function Popup:onJoypadDirRight() joypadKey(self, Keyboard.KEY_RIGHT) end
 function Popup:onJoypadBeforeDeactivate() DatePicker.close() end
+function Popup:onGainJoypadFocus(joypadData) -- 只收目前借手把的那一位（同 Dropdown 的清單）
+    if joypadData.player ~= self._focusJoyPlayer then joypadData.focus = nil end
+end
 
 local function newChip(o, title, onClick, tooltip)
     local b = Button.new{ width = 24, height = 24, title = title, style = "chip", target = o, onClick = onClick,

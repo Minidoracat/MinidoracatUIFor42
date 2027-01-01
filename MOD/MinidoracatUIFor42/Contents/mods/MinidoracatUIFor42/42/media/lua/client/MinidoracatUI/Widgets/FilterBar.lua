@@ -551,6 +551,9 @@ end
 function Menu:onJoypadDirUp() if menuOpen == self and self:getIsVisible() then menuKey(self, Keyboard.KEY_UP) end end
 function Menu:onJoypadDirDown() if menuOpen == self and self:getIsVisible() then menuKey(self, Keyboard.KEY_DOWN) end end
 function Menu:onJoypadBeforeDeactivate() closeMenu() end
+function Menu:onGainJoypadFocus(joypadData) -- 只收目前借手把的那一位（同 Dropdown 的清單）
+    if joypadData.player ~= self._focusJoyPlayer then joypadData.focus = nil end
+end
 
 local function openMenu(bar)
     closeMenu()

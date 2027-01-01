@@ -112,7 +112,19 @@ for _, kind in ipairs(kinds) do
     local asked = pads(list, modal)
     setJoypadFocus(1, modal.prevFocus)
     check(asked and pads(list, two), kind.name .. "：第二位被對話框打斷、第一位接著打開，答完對話框回到第二位自己的視窗")
+
+    -- 隔了好幾層的原版介面（交易視窗）改不到它記的對象，照樣把清單還給第二位：清單只收目前的主人
+    local function given(player) -- 原版下一輪才通知新的焦點；測試用的 ISPanel 沒有這個函式，真的遊戲裡預設不動焦點
+        joy[player + 1].focus = list
+        if list.onGainJoypadFocus then list:onGainJoypadFocus(joy[player + 1]) end
+    end
+    given(1)
+    given(0)
+    asked = pads(list, nil)
     press(0, "BButton")
+    given(1)
+    check(asked and pads(one, nil), kind.name .. "：原版把別人正在用的、或已關掉的清單還給第二位，手把回到角色，第一位不受影響")
+    joy[2].focus = two
 
     open(button, 1)
     two:close()
