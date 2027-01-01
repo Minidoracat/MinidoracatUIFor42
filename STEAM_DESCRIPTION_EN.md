@@ -30,12 +30,12 @@ When a supported mod has a new update note, it appears once at the top right as 
 [b]How do I install it?[/b] Check what the mod you want to play requires, subscribe to all of it, then enable it with the steps above.
 [b]My minimap disappeared after I installed this?[/b] Existing saves need it enabled separately: go through step 3 and check that both MiniMap and this mod are ticked. If a mod was just updated, Steam may still be reviewing it, and it comes back after a while.
 [b]Does it do anything on its own?[/b] No. You only get a toolbar with a bell for past notifications. The features come from the mods that need it.
-[b]The toolbar is in my way?[/b] Right-click the catgirl to fade it or switch to a row or grid. "Toolbar settings..." hides the buttons you don't want.
+[b]The toolbar is in my way?[/b] Right-click the catgirl to fade it or switch to a row or grid. "Hide the toolbar" removes all of it, and the "." key opens it for a moment. To hide only some buttons, use "Toolbar settings...".
 [b]Don't want the update notes?[/b] OPTIONS > MODS > Minidoracat UI, then untick "Show mod update notes".
 [b]Where do I report a broken feature?[/b] On that mod's own page: if the minimap doesn't show, use the MiniMap page. Not sure which mod it is? Ask on Discord with your console.txt.
 
 [h2]➕ Also included[/h2]
-A history of the last 100 notifications from this session; notifications you can move; a toolbar that works with keyboard and controller; server owners can swap the catgirl for Spiffo or an arrow.
+A history of the last 100 notifications from this session; notifications you can move; a toolbar that works with keyboard and controller; you or the server owner can swap the catgirl for Spiffo or an arrow.
 For mod authors: [url=https://github.com/Minidoracat/MinidoracatUIFor42]source and docs (GitHub)[/url] | [url=https://github.com/Minidoracat/MinidoracatUIFor42/blob/main/docs/DOCK_API.md]add your own button to the toolbar[/url]
 
 [h2]📦 Optional mods and languages[/h2]
