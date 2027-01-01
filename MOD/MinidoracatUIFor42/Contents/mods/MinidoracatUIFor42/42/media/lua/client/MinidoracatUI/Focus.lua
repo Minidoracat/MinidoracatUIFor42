@@ -1149,7 +1149,8 @@ function Focus.releaseJoypad(root)
             if el == root then kept[i] = saved end
         end
     end
-    local back = stillThere(saved) and saved or nil
+    -- 共用的清單可能已經換別人在用：那就不是 root 該還的對象了
+    local back = stillThere(saved) and (saved._focusJoyPlayer or p) == p and saved or nil
     local osk = borrowedBy(root)
     if osk ~= nil then
         osk.prevFocus, osk.textEntryBox = back, nil

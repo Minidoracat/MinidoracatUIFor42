@@ -126,6 +126,20 @@ for _, kind in ipairs(kinds) do
     check(asked and pads(one, nil), kind.name .. "：原版把別人正在用的、或已關掉的清單還給第二位，手把回到角色，第一位不受影響")
     joy[2].focus = two
 
+    -- 清單上面又疊了兩個第二位的視窗，這時第一位接手清單，兩個視窗再依序關掉
+    open(button, 1)
+    local upper, top = window(true), window(true)
+    for _, win in ipairs({ upper, top }) do
+        win:addToUIManager()
+        F.takeJoypad(win, 1)
+    end
+    open(oneButton, 0)
+    upper:close()
+    top:close()
+    check(pads(list, nil), kind.name .. "：隔兩層的視窗關掉，也不會把第一位正在用的清單還給第二位")
+    press(0, "BButton")
+    joy[2].focus = two
+
     open(button, 1)
     two:close()
     list:prerender()
