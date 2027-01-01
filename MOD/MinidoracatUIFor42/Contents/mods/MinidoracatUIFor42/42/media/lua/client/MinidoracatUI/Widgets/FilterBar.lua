@@ -587,8 +587,9 @@ local function openMenu(bar)
     m:setAlwaysOnTop(true) -- 實例化（addToUIManager）之後才有效
     m:bringToTop()
     menuOpen = m
-    -- 下拉鈕所在的視窗正持有手把焦點：選單借走，關閉時歸還
-    if Focus ~= nil and Focus.holdsJoypad(rootOf(b)) then Focus.takeJoypad(m, 0) end
+    -- 下拉鈕所在的視窗正持有手把焦點：選單借走（同一位玩家的手把，分割畫面不一定是第一位），關閉時歸還
+    local root = rootOf(b)
+    if Focus ~= nil and Focus.holdsJoypad(root) then Focus.takeJoypad(m, root._focusJoyPlayer) end
 end
 
 -- 同一顆再按＝關閉

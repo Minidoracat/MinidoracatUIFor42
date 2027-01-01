@@ -451,8 +451,9 @@ function Dropdown:open()
     p:addToUIManager()
     p:setAlwaysOnTop(true) -- 實例化（addToUIManager）之後才有效
     p:bringToTop()
-    -- 元件所在的 root 正持有手把焦點：清單借走，關閉時歸還
-    if Focus ~= nil and Focus.holdsJoypad(rootOf(self)) then Focus.takeJoypad(p, 0) end
+    -- 元件所在的 root 正持有手把焦點：清單借走（同一位玩家的手把，分割畫面不一定是第一位），關閉時歸還
+    local root = rootOf(self)
+    if Focus ~= nil and Focus.holdsJoypad(root) then Focus.takeJoypad(p, root._focusJoyPlayer) end
 end
 
 -- 模組函式兼方法：UI.Dropdown.close() 關掉開著的；close(scope) 只在擁有者是 scope 或其子孫時關；

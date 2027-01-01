@@ -803,8 +803,9 @@ openPicker = function(field)
     p:setAlwaysOnTop(true) -- 實例化（addToUIManager）之後才有效
     p:bringToTop()
     active = p
-    -- 欄位所在的視窗正持有手把焦點：popup 借走，關閉時歸還
-    if Focus ~= nil and Focus.holdsJoypad(rootOf(field)) then Focus.takeJoypad(p, 0) end
+    -- 欄位所在的視窗正持有手把焦點：popup 借走（同一位玩家的手把，分割畫面不一定是第一位），關閉時歸還
+    local root = rootOf(field)
+    if Focus ~= nil and Focus.holdsJoypad(root) then Focus.takeJoypad(p, root._focusJoyPlayer) end
     return p
 end
 
