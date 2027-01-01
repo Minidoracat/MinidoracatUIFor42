@@ -93,7 +93,7 @@
     "IGUI_MinidoracatUI_WhatsNew_Title": "Novidades: %1 %2",
     "IGUI_MinidoracatUI_WhatsNew_Option": "Mostrar as novidades dos mods",
     "IGUI_MinidoracatUI_WhatsNew_Option_tooltip": "Quando um mod é atualizado, na primeira vez que você entra no jogo aparece uma vez, no canto superior direito, uma nota curta com as mudanças. Quando desativado, nada aparece, e ao reativar as notas antigas não são mostradas.",
-    "IGUI_MinidoracatUI_WhatsNew_Note": "Dá para ocultar a barra inteira: clique direito na alça e “Ocultar a barra”. A tecla dela (. por padrão) abre por um momento.",
+    "IGUI_MinidoracatUI_WhatsNew_Note": "A página de opções dos mods voltou a abrir com o Mod Manager instalado. Nossa última atualização tinha quebrado. Desculpe!",
     "IGUI_MinidoracatUI_Placer_Sample": "As notificações aparecem aqui",
     "IGUI_MinidoracatUI_Placer_Hint": "Arraste a caixa para movê-la. Use as setas para ajustar. Enter para concluir, Esc para cancelar.",
     "IGUI_MinidoracatUI_Placer_HintJoypad": "Use o direcional para mover a caixa. A para concluir, B para cancelar.",
