@@ -93,7 +93,7 @@
     "IGUI_MinidoracatUI_WhatsNew_Title": "%1 %2 の更新内容",
     "IGUI_MinidoracatUI_WhatsNew_Option": "MOD の更新内容を表示",
     "IGUI_MinidoracatUI_WhatsNew_Option_tooltip": "MOD の更新後、初めてゲームに入ったときに\n右上へ更新内容を一度だけ表示します。\nオフにすると表示しません。\nあとでオンに戻しても、以前の更新内容は表示しません。",
-    "IGUI_MinidoracatUI_WhatsNew_Note": "ツールバー全体を隠せるようになりました。ハンドルを右クリックして「ツールバーを隠す」。使うときはキー（初期設定は .）で一時的に呼び出せます。",
+    "IGUI_MinidoracatUI_WhatsNew_Note": "Mod Manager を入れていても、MOD の設定ページがまた開けます。前回の更新が原因で開けなくなっていました。すみません。",
     "IGUI_MinidoracatUI_Placer_Sample": "ここに通知が表示されます",
     "IGUI_MinidoracatUI_Placer_Hint": "枠をドラッグして移動、矢印キーで微調整。Enter で完了、Esc でキャンセル。",
     "IGUI_MinidoracatUI_Placer_HintJoypad": "十字キーで枠を移動。A で完了、B でキャンセル。",

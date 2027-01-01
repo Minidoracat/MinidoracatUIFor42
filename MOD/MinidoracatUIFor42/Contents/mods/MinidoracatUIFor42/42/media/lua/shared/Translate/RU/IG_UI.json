@@ -93,7 +93,7 @@
     "IGUI_MinidoracatUI_WhatsNew_Title": "Что нового в %1 %2",
     "IGUI_MinidoracatUI_WhatsNew_Option": "Показывать, что нового в модах",
     "IGUI_MinidoracatUI_WhatsNew_Option_tooltip": "После обновления мода при первом входе в игру справа вверху один раз появится короткая заметка об изменениях. Если выключено, заметки не появляются, а после повторного включения старые не показываются.",
-    "IGUI_MinidoracatUI_WhatsNew_Note": "Панель можно скрыть целиком: правый клик по ручке, «Скрыть панель». Её клавиша (по умолчанию .) ненадолго открывает её.",
+    "IGUI_MinidoracatUI_WhatsNew_Note": "Страница настроек модов снова открывается с Mod Manager. Её сломало наше прошлое обновление. Извините!",
     "IGUI_MinidoracatUI_Placer_Sample": "Здесь будут уведомления",
     "IGUI_MinidoracatUI_Placer_Hint": "Перетащите рамку, чтобы переместить; стрелки — точная настройка. Enter — готово, Esc — отмена.",
     "IGUI_MinidoracatUI_Placer_HintJoypad": "Двигайте рамку крестовиной. A — готово, B — отмена.",
